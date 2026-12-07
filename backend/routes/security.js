@@ -22,7 +22,41 @@ const { roleMiddleware } = require('../lib/middleware/roleMiddleware'); // Impor
 const { readJsonFile } = require('../lib/utils/fileUtils');
 const honeypot = require('../lib/middleware/honeypot'); // Import the honeypot module
 
-const HONEYPOT_LOG_PATH = path.join(__dirname, '..', 'data', 'honeypot_activity.log');
+// Mesmo arquivo em que o middleware de honeypot grava os eventos.
+const { HONEYPOT_LOG_PATH } = honeypot;
+
+/**
+ * GET /api/system/summary: números da liga para qualquer visitante (página
+ * inicial). Ao contrário de /stats, não expõe nada do servidor.
+ * `matchesPlayed` conta placares registrados, não partidas do chaveamento.
+ */
+router.get('/summary', async (req, res) => {
+  try {
+    const [tournaments, players, matchesPlayed, pendingMatches] = await Promise.all([
+      tournamentModel.getTournamentStats(),
+      playerModel.countPlayers(),
+      scoreModel.countScores(),
+      matchModel.countPendingMatches(),
+    ]);
+    res.json({
+      success: true,
+      summary: {
+        tournaments: tournaments.total,
+        activeTournaments: tournaments.active,
+        completedTournaments: tournaments.completed,
+        players,
+        matchesPlayed,
+        pendingMatches,
+      },
+    });
+  } catch (error) {
+    logger.error(
+      { component: 'SystemSummaryRoute', err: error, requestId: req.id },
+      'Erro ao montar o resumo da liga.'
+    );
+    res.status(500).json({ success: false, message: 'Erro ao carregar o resumo da liga.' });
+  }
+});
 
 router.get('/stats', authMiddleware, roleMiddleware('admin'), async (req, res) => {
   try {

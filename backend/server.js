@@ -258,6 +258,8 @@ const userRoutes = require('./routes/users'); // Added for user routes
 const performanceRoutes = require('./routes/performance'); // Performance monitoring routes
 // const statsRoutes = require('./routes/stats'); // Removido pois as rotas foram movidas
 
+// Registra as alterações feitas por administradores (Log de Atividades).
+app.use('/api', require('./lib/middleware/activityAudit').activityAudit);
 app.use('/api', authRoutes);
 app.use('/api/tournaments', tournamentRoutes); // Agora inclui as rotas de estatísticas de torneio e jogador
 app.use('/api/system', securityRoutes);

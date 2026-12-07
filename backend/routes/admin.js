@@ -87,28 +87,27 @@ function removeUploadedFile(file) {
 // Configure multer for file uploads
 const upload = multer({
   dest: UPLOAD_DIR,
+  // Só CSV e JSON: são os únicos formatos que a importação sabe ler. A
+  // extensão decide; o tipo MIME enviado pelo navegador não é confiável.
   fileFilter: (req, file, cb) => {
-    const allowedMimes = [
-      'text/csv',
-      'application/json',
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    ];
-    const allowedExtensions = ['.csv', '.json', '.xlsx', '.xls'];
-
-    const hasValidMime = allowedMimes.includes(file.mimetype);
-    const hasValidExtension = allowedExtensions.some((ext) =>
-      file.originalname.toLowerCase().endsWith(ext)
-    );
-
-    if (hasValidMime || hasValidExtension) {
+    const name = file.originalname.toLowerCase();
+    if (name.endsWith('.csv') || name.endsWith('.json')) {
       cb(null, true);
     } else {
-      cb(new Error('Apenas arquivos CSV, JSON ou Excel são permitidos'), false);
+      cb(new Error('Apenas arquivos CSV ou JSON são permitidos'), false);
     }
   },
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
 });
+
+/** Upload de um arquivo com erro de formato ou tamanho respondido como 400. */
+const uploadFile = (req, res, next) =>
+  upload.single('file')(req, res, (err) => {
+    if (!err) return next();
+    const message =
+      err.code === 'LIMIT_FILE_SIZE' ? 'O arquivo passa do limite de 5 MB.' : err.message;
+    return res.status(400).json({ success: false, message });
+  });
 
 router.use(authMiddleware);
 router.use(roleMiddleware('admin')); // Use the new roleMiddleware
@@ -417,7 +416,7 @@ router.get('/trash', validateRequest(adminGetTrashQuerySchema), async (req, res)
     const isDeleted = (item) => Number(item.is_deleted) === 1;
     let trashItems = [];
 
-    if (!itemType || itemType === 'players') {
+    if (!itemType || itemType === 'player') {
       const { players } = await playerModel.getAllPlayers({
         includeDeleted: true,
         filters: { is_deleted: true },
@@ -427,14 +426,14 @@ router.get('/trash', validateRequest(adminGetTrashQuerySchema), async (req, res)
       );
     }
 
-    if (!itemType || itemType === 'tournaments') {
+    if (!itemType || itemType === 'tournament') {
       const { tournaments } = await tournamentModel.getAllTournaments({ includeDeleted: true });
       trashItems = trashItems.concat(
         tournaments.filter(isDeleted).map((tournament) => ({ ...tournament, type: 'tournament' }))
       );
     }
 
-    if (!itemType || itemType === 'scores') {
+    if (!itemType || itemType === 'score') {
       const { scores } = await scoreModel.getAllScores({
         includeDeleted: true,
         filters: { is_deleted: true },
@@ -598,7 +597,7 @@ router.delete(
 );
 
 // == IMPORT/UPLOAD MANAGEMENT ==
-router.post('/import/players', upload.single('file'), async (req, res) => {
+router.post('/import/players', uploadFile, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -723,7 +722,7 @@ router.post('/import/players', upload.single('file'), async (req, res) => {
   }
 });
 
-router.post('/import/tournaments', upload.single('file'), async (req, res) => {
+router.post('/import/tournaments', uploadFile, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -796,6 +795,45 @@ router.get('/matches/unscheduled', async (req, res) => {
       'Erro ao listar partidas não agendadas.'
     );
     res.status(500).json({ success: false, message: 'Erro ao listar partidas não agendadas.' });
+  }
+});
+
+// == ACTIVITY LOG ==
+const auditLogger = require('../lib/logger/auditLogger');
+const { ACTIVITY_ACTIONS } = require('../lib/middleware/activityAudit');
+const LOG_ACTIONS = [
+  ...new Set([...ACTIVITY_ACTIONS, 'ADMIN_LOGIN_SUCCESS', 'ADMIN_LOGIN_FAILURE']),
+];
+
+router.get('/activity-log', async (req, res) => {
+  try {
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const pageSize = Math.min(Math.max(parseInt(req.query.pageSize, 10) || 20, 1), 100);
+    const action =
+      typeof req.query.action === 'string' && LOG_ACTIONS.includes(req.query.action)
+        ? req.query.action
+        : undefined;
+    const result = await auditLogger.queryAuditLog(
+      { actionIn: LOG_ACTIONS, action },
+      { page, pageSize }
+    );
+    const entries = result.data.map((entry) => ({
+      id: entry.id,
+      timestamp: entry.timestamp,
+      action: entry.action,
+      entity: entry.entity,
+      entityId: entry.entityId,
+      username: entry.details?.username || null,
+      field: entry.details?.field,
+      ipAddress: entry.ipAddress && entry.ipAddress !== 'unknown' ? entry.ipAddress : null,
+    }));
+    res.json({ success: true, entries, actions: LOG_ACTIONS, pagination: result.pagination });
+  } catch (error) {
+    logger.error(
+      { component: 'AdminActivityLogRoute', err: error, requestId: req.id },
+      'Erro ao ler o log de atividades.'
+    );
+    res.status(500).json({ success: false, message: 'Erro ao carregar o log de atividades.' });
   }
 });
 

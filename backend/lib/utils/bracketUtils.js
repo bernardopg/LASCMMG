@@ -1,4 +1,21 @@
+/**
+ * Geração e avanço de chaveamentos de eliminação simples e dupla.
+ *
+ * Cada partida de `state.matches` sabe para onde vão o vencedor
+ * (`nextMatch` / `nextMatchSlot`) e, na chave superior da dupla eliminação,
+ * o perdedor (`nextLoserMatch` / `nextLoserMatchSlot`). As vagas são fixas,
+ * então corrigir um resultado devolve cada jogador ao lugar certo.
+ *
+ * Jogadores de uma partida:
+ * - real: `{ name, nickname, score, db_id }`
+ * - vaga ainda sem jogador: `{ name: 'A definir', db_id: null }`
+ * - ausência definitiva (BYE): `{ name: 'BYE', db_id: null, isBye: true }`
+ *
+ * Uma partida contra BYE termina sozinha (W.O.) e o jogador real avança.
+ */
 const { logger } = require('../logger/logger');
+
+const TBD_NAME = 'A definir';
 
 function shuffleArray(array) {
   for (let i = array.length - 1; i > 0; i--) {
@@ -20,475 +37,419 @@ function getRoundNames(state) {
   return Array.from(roundNameSet);
 }
 
-function generateSingleEliminationBracket(players, baseState) {
-  const numPlayers = players.length;
-  let bracketSize = 2;
-  while (bracketSize < numPlayers) bracketSize *= 2;
-  const numByes = bracketSize - numPlayers;
-  const numFirstRoundMatches = bracketSize / 2;
-  let shuffledPlayers = shuffleArray([...players]);
-  const matchesPerRoundDefinition = [];
-  const roundNames = [];
-  let currentRoundMatches = numFirstRoundMatches;
-  let roundCounter = 1;
-  while (currentRoundMatches >= 1) {
-    matchesPerRoundDefinition.push(currentRoundMatches);
-    if (currentRoundMatches === 1) roundNames.push('Final');
-    else if (currentRoundMatches === 2) roundNames.push('Semifinais');
-    else if (currentRoundMatches === 4) roundNames.push('Quartas de Final');
-    else if (currentRoundMatches === 8) roundNames.push('Oitavas de Final');
-    else roundNames.push(`Rodada ${roundCounter}`);
-    currentRoundMatches /= 2;
-    roundCounter++;
+const makeTbd = () => ({ name: TBD_NAME, score: null, nickname: '', db_id: null });
+const makeBye = () => ({ name: 'BYE', score: null, nickname: '', db_id: null, isBye: true });
+const fromDbPlayer = (player) => ({
+  name: player.name,
+  score: null,
+  nickname: player.nickname || '',
+  db_id: player.id,
+});
+
+const isBye = (p) => Boolean(p && !p.db_id && (p.isBye || p.name === 'BYE'));
+const isReal = (p) => Boolean(p && p.db_id != null);
+const isTbd = (p) => !isReal(p) && !isBye(p);
+/** Cópia do jogador para a próxima partida, sem o placar da anterior. */
+const carry = (p) => (isBye(p) ? makeBye() : isReal(p) ? { ...p, score: null } : makeTbd());
+
+function ownMatch(state, key) {
+  if (!state || !state.matches || key == null) return null;
+  const k = String(key);
+  if (k === '__proto__' || k === 'constructor' || k === 'prototype') return null;
+  return Object.hasOwn(state.matches, k) ? state.matches[k] : null;
+}
+
+function roundNameFor(matchesInRound, roundIndex, prefix = '') {
+  const base =
+    matchesInRound === 1
+      ? 'Final'
+      : matchesInRound === 2
+        ? 'Semifinais'
+        : matchesInRound === 4
+          ? 'Quartas de Final'
+          : matchesInRound === 8
+            ? 'Oitavas de Final'
+            : `Rodada ${roundIndex + 1}`;
+  return prefix ? `${prefix} ${base}` : base;
+}
+
+/**
+ * Distribui os BYEs pelas partidas da primeira rodada sem pôr dois BYEs na
+ * mesma partida: primeiro as partidas pares, depois as ímpares.
+ */
+function firstRoundPairs(players, bracketSize) {
+  const matches = bracketSize / 2;
+  const numByes = bracketSize - players.length;
+  const order = [];
+  for (let i = 0; i < matches; i += 2) order.push(i);
+  for (let i = 1; i < matches; i += 2) order.push(i);
+  const byeMatches = new Set(order.slice(0, numByes));
+
+  const queue = shuffleArray([...players]);
+  const pairs = [];
+  for (let i = 0; i < matches; i++) {
+    const p1 = fromDbPlayer(queue.shift());
+    const p2 = byeMatches.has(i) ? makeBye() : fromDbPlayer(queue.shift());
+    pairs.push([p1, p2]);
   }
-  const newState = { ...baseState, matches: {}, currentRound: roundNames[0] };
-  let matchIdCounter = 1;
-  let playerQueue = [...shuffledPlayers];
-  let wbMatchIdsByRound = [];
-  let currentRoundWbIds = [];
-  for (let i = 0; i < numFirstRoundMatches; i++) {
-    const matchId = matchIdCounter++;
-    currentRoundWbIds.push(matchId);
-    let p1 = { name: 'A definir', score: null, nickname: '' };
-    let p2 = { name: 'A definir', score: null, nickname: '' };
-    let winner = null;
-    if (i < numByes) {
-      const player = playerQueue.shift();
-      if (player)
-        p1 = {
-          name: player.name,
-          score: null,
-          nickname: player.nickname,
-          db_id: player.id,
-        }; // Adicionado db_id
-      p2 = { name: 'BYE', score: null, nickname: '', db_id: null }; // Adicionado db_id
-      winner = 0;
-    } else {
-      const player1 = playerQueue.shift();
-      if (player1)
-        p1 = {
-          name: player1.name,
-          score: null,
-          nickname: player1.nickname,
-          db_id: player1.id,
-        }; // Adicionado db_id
-      const player2 = playerQueue.shift();
-      if (player2)
-        p2 = {
-          name: player2.name,
-          score: null,
-          nickname: player2.nickname,
-          db_id: player2.id,
-        }; // Adicionado db_id
-    }
-    newState.matches[matchId] = {
-      players: [p1, p2],
-      winner: winner,
-      roundName: roundNames[0],
-      nextMatch: null,
-      bracket: 'WB',
-    };
-  }
-  wbMatchIdsByRound.push(currentRoundWbIds);
-  for (let roundIdx = 1; roundIdx < matchesPerRoundDefinition.length; roundIdx++) {
-    const numMatchesInThisRound = matchesPerRoundDefinition[roundIdx];
-    currentRoundWbIds = [];
-    for (let i = 0; i < numMatchesInThisRound; i++) {
-      const matchId = matchIdCounter++;
-      currentRoundWbIds.push(matchId);
-      newState.matches[matchId] = {
-        players: [
-          { name: 'A definir', score: null, nickname: '', db_id: null }, // Adicionado db_id
-          { name: 'A definir', score: null, nickname: '', db_id: null }, // Adicionado db_id
-        ],
+  return pairs;
+}
+
+function bracketSizeFor(numPlayers) {
+  let size = 2;
+  while (size < numPlayers) size *= 2;
+  return size;
+}
+
+/** Cria as rodadas da chave principal (ou superior) e liga os vencedores. */
+function buildWinnersBracket(state, pairs, prefix, nextId) {
+  const rounds = [];
+  let count = pairs.length;
+  let roundIndex = 0;
+  while (count >= 1) {
+    const ids = [];
+    for (let i = 0; i < count; i++) {
+      const id = nextId();
+      ids.push(id);
+      state.matches[id] = {
+        players: roundIndex === 0 ? pairs[i] : [makeTbd(), makeTbd()],
         winner: null,
-        roundName: roundNames[roundIdx],
+        roundName: roundNameFor(count, roundIndex, prefix),
         nextMatch: null,
+        nextMatchSlot: null,
         bracket: 'WB',
       };
     }
-    wbMatchIdsByRound.push(currentRoundWbIds);
+    rounds.push(ids);
+    count /= 2;
+    roundIndex++;
   }
-  for (let roundIdx = 0; roundIdx < wbMatchIdsByRound.length; roundIdx++) {
-    const currentRoundIds = wbMatchIdsByRound[roundIdx];
-    const nextRoundIds = wbMatchIdsByRound[roundIdx + 1];
-    for (let i = 0; i < currentRoundIds.length; i++) {
-      const matchId = currentRoundIds[i];
-      const matchData = newState.matches[matchId];
-      if (nextRoundIds) {
-        matchData.nextMatch = nextRoundIds[Math.floor(i / 2)];
-      } else {
-        matchData.nextMatch = null;
-      }
-      // Lógica de avanço de jogadores para BYEs na primeira rodada
-      if (matchData.winner !== null && matchData.nextMatch) {
-        const winnerPlayerObject = matchData.players[matchData.winner];
-        if (winnerPlayerObject.name !== 'BYE') {
-          const nextMatchToUpdate = newState.matches[matchData.nextMatch];
-          if (nextMatchToUpdate) {
-            const positionInNextMatch = i % 2 === 0 ? 0 : 1;
-            nextMatchToUpdate.players[positionInNextMatch] = {
-              name: winnerPlayerObject.name,
-              score: null,
-              nickname: winnerPlayerObject.nickname,
-              db_id: winnerPlayerObject.db_id, // Manter db_id
-            };
-          }
-        }
-      }
-    }
+  for (let r = 0; r < rounds.length - 1; r++) {
+    rounds[r].forEach((id, i) => {
+      state.matches[id].nextMatch = rounds[r + 1][Math.floor(i / 2)];
+      state.matches[id].nextMatchSlot = i % 2;
+    });
   }
-  return newState;
+  return rounds;
+}
+
+function generateSingleEliminationBracket(players, baseState) {
+  const bracketSize = bracketSizeFor(players.length);
+  const state = { ...baseState, matches: {}, champion: null };
+  let counter = 1;
+  const nextId = () => counter++;
+  const rounds = buildWinnersBracket(state, firstRoundPairs(players, bracketSize), '', nextId);
+  state.currentRound = state.matches[rounds[0][0]].roundName;
+  resolveWalkovers(state);
+  return state;
 }
 
 function generateDoubleEliminationBracket(players, baseState) {
-  const numPlayers = players.length;
-  let bracketSize = 2;
-  while (bracketSize < numPlayers) bracketSize *= 2;
-  const numByes = bracketSize - numPlayers;
-  const numWBRound1Matches = bracketSize / 2;
-  const numWBRounds = Math.log2(bracketSize);
-  const numLBRounds = (numWBRounds - 1) * 2;
-  let shuffledPlayers = shuffleArray([...players]);
-  let playerQueue = [...shuffledPlayers];
-  const newState = { ...baseState, matches: {} };
-  let matchIdCounter = 1;
-  let wbMatchIdsByRound = [];
-  let lbMatchIdsByRound = [];
-  let wbRoundNames = [];
-  for (let i = 0; i < numWBRounds; i++) {
-    const matchesInRound = numWBRound1Matches / Math.pow(2, i);
-    if (matchesInRound === 1) wbRoundNames.push('WB Final');
-    else if (matchesInRound === 2) wbRoundNames.push('WB Semifinais');
-    else if (matchesInRound === 4) wbRoundNames.push('WB Quartas de Final');
-    else if (matchesInRound === 8) wbRoundNames.push('WB Oitavas de Final');
-    else wbRoundNames.push(`WB Rodada ${i + 1}`);
-  }
-  newState.currentRound = wbRoundNames[0];
-  let currentRoundWbIds = [];
-  for (let i = 0; i < numWBRound1Matches; i++) {
-    const matchId = matchIdCounter++;
-    currentRoundWbIds.push(matchId);
-    let p1 = { name: 'A definir', score: null, nickname: '', db_id: null }; // Adicionado db_id
-    let p2 = { name: 'A definir', score: null, nickname: '', db_id: null }; // Adicionado db_id
-    let winner = null;
-    if (i < numByes) {
-      const player = playerQueue.shift();
-      if (player)
-        p1 = {
-          name: player.name,
-          score: null,
-          nickname: player.nickname,
-          db_id: player.id,
-        }; // Adicionado db_id
-      p2 = { name: 'BYE', score: null, nickname: '', db_id: null }; // Adicionado db_id
-      winner = 0;
-    } else {
-      const player1 = playerQueue.shift();
-      if (player1)
-        p1 = {
-          name: player1.name,
-          score: null,
-          nickname: player1.nickname,
-          db_id: player1.id,
-        }; // Adicionado db_id
-      const player2 = playerQueue.shift();
-      if (player2)
-        p2 = {
-          name: player2.name,
-          score: null,
-          nickname: player2.nickname,
-          db_id: player2.id,
-        }; // Adicionado db_id
-    }
-    newState.matches[matchId] = {
-      players: [p1, p2],
-      winner: winner,
-      roundName: wbRoundNames[0],
-      nextMatch: null,
-      nextLoserMatch: null,
-      bracket: 'WB',
-    };
-  }
-  wbMatchIdsByRound.push(currentRoundWbIds);
-  for (let roundIdx = 1; roundIdx < wbRoundNames.length; roundIdx++) {
-    const numMatches = numWBRound1Matches / Math.pow(2, roundIdx);
-    currentRoundWbIds = [];
-    for (let i = 0; i < numMatches; i++) {
-      const matchId = matchIdCounter++;
-      currentRoundWbIds.push(matchId);
-      newState.matches[matchId] = {
-        players: [
-          { name: 'A definir', score: null, nickname: '', db_id: null }, // Adicionado db_id
-          { name: 'A definir', score: null, nickname: '', db_id: null }, // Adicionado db_id
-        ],
+  const bracketSize = bracketSizeFor(players.length);
+  const k = Math.log2(bracketSize);
+  const state = { ...baseState, matches: {}, champion: null };
+  let counter = 1;
+  const nextId = () => counter++;
+
+  const wb = buildWinnersBracket(state, firstRoundPairs(players, bracketSize), 'WB', nextId);
+
+  // Chave inferior: 2(k-1) rodadas. Rodadas ímpares juntam sobreviventes da
+  // própria chave; rodadas pares recebem quem perdeu na chave superior.
+  const lb = [];
+  const numLbRounds = 2 * (k - 1);
+  for (let j = 1; j <= numLbRounds; j++) {
+    const count = bracketSize / 2 ** (Math.ceil(j / 2) + 1);
+    const ids = [];
+    for (let i = 0; i < count; i++) {
+      const id = nextId();
+      ids.push(id);
+      state.matches[id] = {
+        players: [makeTbd(), makeTbd()],
         winner: null,
-        roundName: wbRoundNames[roundIdx],
+        roundName: j === numLbRounds ? 'LB Final' : `LB Rodada ${j}`,
         nextMatch: null,
-        nextLoserMatch: null,
-        bracket: 'WB',
-      };
-    }
-    wbMatchIdsByRound.push(currentRoundWbIds);
-  }
-  let lbRoundNames = [];
-  let numMatchesInCurrentLbRound = numWBRound1Matches / 2;
-  for (let i = 1; i <= numLBRounds; i++) {
-    lbRoundNames.push(`LB Rodada ${i}`);
-    let currentRoundLbIds = [];
-    for (let j = 0; j < numMatchesInCurrentLbRound; j++) {
-      const matchId = matchIdCounter++;
-      currentRoundLbIds.push(matchId);
-      newState.matches[matchId] = {
-        players: [
-          { name: 'A definir', score: null, nickname: '', db_id: null }, // Adicionado db_id
-          { name: 'A definir', score: null, nickname: '', db_id: null }, // Adicionado db_id
-        ],
-        winner: null,
-        roundName: `LB Rodada ${i}`,
-        nextMatch: null,
+        nextMatchSlot: null,
         bracket: 'LB',
       };
     }
-    lbMatchIdsByRound.push(currentRoundLbIds);
-    if (i % 2 !== 0) {
-      /* No change */
-    } else {
-      numMatchesInCurrentLbRound /= 2;
-    }
+    lb.push(ids);
   }
-  const lbFinalRoundName = 'LB Final';
-  lbRoundNames.push(lbFinalRoundName);
-  const lbFinalMatchId = matchIdCounter++;
-  lbMatchIdsByRound.push([lbFinalMatchId]);
-  newState.matches[lbFinalMatchId] = {
-    players: [
-      { name: 'A definir', score: null, nickname: '', db_id: null }, // Adicionado db_id
-      { name: 'A definir', score: null, nickname: '', db_id: null }, // Adicionado db_id
-    ],
-    winner: null,
-    roundName: lbFinalRoundName,
-    nextMatch: null,
-    bracket: 'LB',
-  };
-  for (let roundIdx = 0; roundIdx < wbMatchIdsByRound.length; roundIdx++) {
-    const currentRoundIds = wbMatchIdsByRound[roundIdx];
-    const nextRoundIds = wbMatchIdsByRound[roundIdx + 1];
-    const targetLbRoundIdx = roundIdx * 2;
-    const targetLbRoundIds = lbMatchIdsByRound[targetLbRoundIdx];
-    for (let i = 0; i < currentRoundIds.length; i++) {
-      const matchId = currentRoundIds[i];
-      const matchData = newState.matches[matchId];
-      matchData.nextMatch = nextRoundIds ? nextRoundIds[Math.floor(i / 2)] : null;
-      matchData.nextLoserMatch = targetLbRoundIds ? targetLbRoundIds[i] : null;
-      // Lógica de avanço de jogadores para BYEs na primeira rodada
-      if (matchData.winner === 0 && matchData.nextMatch) {
-        const winnerPlayer = matchData.players[0];
-        if (winnerPlayer.name !== 'BYE') {
-          const nextMatch = newState.matches[matchData.nextMatch];
-          if (nextMatch) {
-            const pos = i % 2 === 0 ? 0 : 1;
-            nextMatch.players[pos] = { ...winnerPlayer, score: null };
-          }
-        }
-      }
-      if (matchData.winner === 0 && matchData.nextLoserMatch) {
-        const loserPlayer = matchData.players[1];
-        if (loserPlayer.name !== 'BYE') {
-          const nextLoserMatch = newState.matches[matchData.nextLoserMatch];
-          if (nextLoserMatch) {
-            if (nextLoserMatch.players[0].name === 'A definir') {
-              nextLoserMatch.players[0] = { ...loserPlayer, score: null };
-            } else if (nextLoserMatch.players[1].name === 'A definir') {
-              nextLoserMatch.players[1] = { ...loserPlayer, score: null };
-            }
-          }
-        }
-      }
-    }
-  }
-  for (let roundIdx = 0; roundIdx < lbMatchIdsByRound.length - 1; roundIdx++) {
-    const currentRoundIds = lbMatchIdsByRound[roundIdx];
-    const nextRoundIds = lbMatchIdsByRound[roundIdx + 1];
-    for (let i = 0; i < currentRoundIds.length; i++) {
-      const matchId = currentRoundIds[i];
-      const matchData = newState.matches[matchId];
-      const targetMatchIndex = roundIdx % 2 === 0 ? i : Math.floor(i / 2);
-      matchData.nextMatch = nextRoundIds ? nextRoundIds[targetMatchIndex] : null;
-    }
-  }
-  newState.matches[lbFinalMatchId].nextMatch = null;
-  const gfMatchId1 = matchIdCounter;
-  const wbFinalMatchId = wbMatchIdsByRound[wbMatchIdsByRound.length - 1][0];
-  newState.matches[gfMatchId1] = {
-    players: [
-      { name: 'Vencedor WB', score: null, nickname: '', db_id: null }, // Adicionado db_id
-      { name: 'Vencedor LB', score: null, nickname: '', db_id: null }, // Adicionado db_id
-    ],
+
+  const gfId = nextId();
+  state.matches[gfId] = {
+    players: [makeTbd(), makeTbd()],
     winner: null,
     roundName: 'Grande Final',
     nextMatch: null,
+    nextMatchSlot: null,
     bracket: 'GF',
-    needsReset: true,
   };
-  newState.matches[wbFinalMatchId].nextMatch = gfMatchId1;
-  newState.matches[lbFinalMatchId].nextMatch = gfMatchId1;
-  return newState;
+  // Só é jogada se o campeão da chave inferior vencer a Grande Final.
+  const resetId = nextId();
+  state.matches[resetId] = {
+    players: [makeTbd(), makeTbd()],
+    winner: null,
+    roundName: 'Grande Final (desempate)',
+    nextMatch: null,
+    nextMatchSlot: null,
+    bracket: 'GF',
+    isReset: true,
+    skipped: false,
+  };
+  state.matches[gfId].resetMatch = resetId;
+
+  // Perdedores da chave superior.
+  wb.forEach((ids, r) => {
+    ids.forEach((id, i) => {
+      const match = state.matches[id];
+      if (k === 1) {
+        match.nextLoserMatch = gfId;
+        match.nextLoserMatchSlot = 1;
+      } else if (r === 0) {
+        match.nextLoserMatch = lb[0][Math.floor(i / 2)];
+        match.nextLoserMatchSlot = i % 2;
+      } else {
+        const target = lb[2 * r - 1];
+        // Ordem invertida para adiar revanches da primeira rodada.
+        match.nextLoserMatch = target[target.length - 1 - i];
+        match.nextLoserMatchSlot = 1;
+      }
+    });
+  });
+
+  // Vencedores da chave inferior.
+  lb.forEach((ids, idx) => {
+    const j = idx + 1;
+    ids.forEach((id, i) => {
+      const match = state.matches[id];
+      if (j === numLbRounds) {
+        match.nextMatch = gfId;
+        match.nextMatchSlot = 1;
+      } else if (j % 2 === 1) {
+        match.nextMatch = lb[idx + 1][i];
+        match.nextMatchSlot = 0;
+      } else {
+        match.nextMatch = lb[idx + 1][Math.floor(i / 2)];
+        match.nextMatchSlot = i % 2;
+      }
+    });
+  });
+
+  const wbFinal = state.matches[wb[wb.length - 1][0]];
+  wbFinal.nextMatch = gfId;
+  wbFinal.nextMatchSlot = 0;
+
+  state.currentRound = state.matches[wb[0][0]].roundName;
+  resolveWalkovers(state);
+  return state;
 }
 
-function advancePlayersInBracket(state, completedMatchId, winnerIndexOverride = null) {
-  // A chave da partida pode vir da requisição: só propriedades próprias valem.
-  if (
-    completedMatchId === '__proto__' ||
-    completedMatchId === 'constructor' ||
-    completedMatchId === 'prototype'
-  ) {
-    return state;
+/** Coloca um jogador numa vaga. Estados antigos sem vaga usam a primeira livre. */
+function placeInto(state, targetKey, slot, player) {
+  const target = ownMatch(state, targetKey);
+  if (!target) return;
+  if (slot === 0 || slot === 1) {
+    target.players[slot] = player;
+    return;
   }
-  if (
-    !state ||
-    !state.matches ||
-    !Object.hasOwn(state.matches, completedMatchId) ||
-    !state.matches[completedMatchId]
-  ) {
+  const free = target.players.findIndex(isTbd);
+  if (free !== -1) target.players[free] = player;
+  else
     logger.warn(
-      {
-        component: 'BracketUtils',
-        completedMatchId,
-        stateExists: !!state,
-        matchesExists: !!state?.matches,
-        matchExists: !!state?.matches?.[completedMatchId],
-      },
-      `[advancePlayers] Match ID ${completedMatchId} not found.`
+      { component: 'BracketUtils', targetKey, player: player.name },
+      'Sem vaga livre na próxima partida.'
     );
-    return state;
-  }
-  const currentMatch = state.matches[completedMatchId];
-  let winnerIdx;
-  if (winnerIndexOverride !== null && (winnerIndexOverride === 0 || winnerIndexOverride === 1)) {
-    currentMatch.winner = winnerIndexOverride;
-    winnerIdx = winnerIndexOverride;
-  } else if (currentMatch.players[0].score !== null && currentMatch.players[1].score !== null) {
-    if (currentMatch.players[0].score > currentMatch.players[1].score) winnerIdx = 0;
-    else if (currentMatch.players[1].score > currentMatch.players[0].score) winnerIdx = 1;
-    else {
-      logger.warn(
-        {
-          component: 'BracketUtils',
-          matchId: completedMatchId,
-          scores: currentMatch.players.map((p) => p.score),
-        },
-        `[advancePlayers] Scores for match ${completedMatchId} are a draw. Cannot advance.`
-      );
-      return state;
-    }
-    currentMatch.winner = winnerIdx;
-  } else {
-    logger.warn(
-      { component: 'BracketUtils', matchId: completedMatchId },
-      `[advancePlayers] Scores not set for match ${completedMatchId}. Cannot advance.`
-    );
-    return state;
-  }
-  const loserIdx = 1 - winnerIdx;
-  const winnerPlayerObject = {
-    ...currentMatch.players[winnerIdx],
-    score: null,
-  };
-  const loserPlayerObject = { ...currentMatch.players[loserIdx], score: null };
-  const nextMatchId = currentMatch.nextMatch;
-  if (nextMatchId && state.matches[nextMatchId]) {
-    const nextMatch = state.matches[nextMatchId];
-    // Lógica para determinar a posição no próximo match
-    // Isso pode ser complexo dependendo do tipo de chaveamento (SE vs DE)
-    // e de qual match (WB ou LB) está avançando.
-    // A lógica atual tenta encontrar uma posição 'A definir' ou que já contenha o jogador.
-    // Pode ser necessário refinar isso para chaveamentos DE.
+}
 
-    let placed = false;
-    if (nextMatch.players[0].name === 'A definir') {
-      nextMatch.players[0] = winnerPlayerObject;
-      placed = true;
-    } else if (nextMatch.players[1].name === 'A definir') {
-      nextMatch.players[1] = winnerPlayerObject;
-      placed = true;
+/** Tira de uma vaga o jogador que veio de `sourceKey` (estados antigos: por id). */
+function clearSlot(state, targetKey, slot, previous) {
+  const target = ownMatch(state, targetKey);
+  if (!target) return;
+  if (slot === 0 || slot === 1) {
+    target.players[slot] = makeTbd();
+    return;
+  }
+  const idx = target.players.findIndex(
+    (p) => isReal(previous) && isReal(p) && p.db_id === previous.db_id
+  );
+  if (idx !== -1) target.players[idx] = makeTbd();
+}
+
+function resetMatchOf(state, match) {
+  return match && match.bracket === 'GF' && !match.isReset
+    ? ownMatch(state, match.resetMatch)
+    : null;
+}
+
+/** Leva vencedor e perdedor de uma partida decidida para as próximas. */
+function advance(state, key) {
+  const match = ownMatch(state, key);
+  if (!match || (match.winner !== 0 && match.winner !== 1)) return;
+  const winner = carry(match.players[match.winner]);
+  const loser = carry(match.players[1 - match.winner]);
+
+  if (match.nextMatch != null) placeInto(state, match.nextMatch, match.nextMatchSlot, winner);
+  if (match.nextLoserMatch != null)
+    placeInto(state, match.nextLoserMatch, match.nextLoserMatchSlot, loser);
+
+  const reset = resetMatchOf(state, match);
+  if (reset) {
+    if (match.winner === 1) {
+      reset.players = [carry(match.players[0]), carry(match.players[1])];
+      reset.skipped = false;
     } else {
-      // Se ambas as posições estiverem preenchidas, verificar se o jogador já está lá (ex: BYE)
-      if (nextMatch.players[0].name === winnerPlayerObject.name) {
-        nextMatch.players[0] = winnerPlayerObject; // Atualiza o objeto jogador (ex: score)
-        placed = true;
-      } else if (nextMatch.players[1].name === winnerPlayerObject.name) {
-        nextMatch.players[1] = winnerPlayerObject; // Atualiza o objeto jogador
-        placed = true;
-      } else {
-        logger.warn(
-          {
-            component: 'BracketUtils',
-            winnerName: winnerPlayerObject.name,
-            nextMatchId,
-            nextMatchPlayers: nextMatch.players,
-          },
-          `[advancePlayers] Could not place winner ${winnerPlayerObject.name} into next match ${nextMatchId}. Both slots are taken by other players.`
-        );
-      }
+      reset.players = [makeTbd(), makeTbd()];
+      reset.winner = null;
+      reset.skipped = true;
     }
+  }
+}
 
-    if (placed) {
-      // Se o próximo match for a Grande Final e precisar de reset (para DE),
-      // marcar o vencedor como "Vencedor WB" ou "Vencedor LB"
-      if (nextMatch.bracket === 'GF' && nextMatch.needsReset) {
-        if (currentMatch.bracket === 'WB') {
-          nextMatch.players[0] = {
-            name: 'Vencedor WB',
-            score: null,
-            nickname: '',
-            db_id: null,
-          };
-        } else if (currentMatch.bracket === 'LB') {
-          nextMatch.players[1] = {
-            name: 'Vencedor LB',
-            score: null,
-            nickname: '',
-            db_id: null,
-          };
-        }
-        // O jogador real será colocado na Grande Final após o reset, se necessário.
-        // A lógica de reset da Grande Final precisa ser tratada separadamente.
-      }
-    }
-  } else if (nextMatchId) {
-    logger.warn(
-      { component: 'BracketUtils', nextMatchId },
-      `[advancePlayers] Next match ID ${nextMatchId} not found in state.matches.`
-    );
+/** Desfaz o avanço de uma partida, devolvendo as vagas seguintes a "A definir". */
+function retract(state, key) {
+  const match = ownMatch(state, key);
+  if (!match || (match.winner !== 0 && match.winner !== 1)) return;
+  const winner = match.players[match.winner];
+  const loser = match.players[1 - match.winner];
+  if (match.nextMatch != null) clearSlot(state, match.nextMatch, match.nextMatchSlot, winner);
+  if (match.nextLoserMatch != null)
+    clearSlot(state, match.nextLoserMatch, match.nextLoserMatchSlot, loser);
+  const reset = resetMatchOf(state, match);
+  if (reset) {
+    reset.players = [makeTbd(), makeTbd()];
+    reset.winner = null;
+    reset.score = undefined;
+    reset.skipped = false;
   }
-  if (currentMatch.bracket === 'WB' && currentMatch.nextLoserMatch) {
-    const nextLoserMatchId = currentMatch.nextLoserMatch;
-    if (nextLoserMatchId && state.matches[nextLoserMatchId]) {
-      const nextLoserMatch = state.matches[nextLoserMatchId];
-      if (loserPlayerObject.name !== 'BYE') {
-        const loserPos = nextLoserMatch.players.findIndex((p) => p.name === 'A definir');
-        if (loserPos !== -1) {
-          nextLoserMatch.players[loserPos] = loserPlayerObject;
-        } else {
-          logger.warn(
-            {
-              component: 'BracketUtils',
-              loserName: loserPlayerObject.name,
-              nextLoserMatchId,
-              nextLoserMatchPlayers: nextLoserMatch.players,
-            },
-            `[advancePlayers] Could not place loser ${loserPlayerObject.name} into LB match ${nextLoserMatchId}. Both slots are taken.`
-          );
-        }
-      }
-    } else if (nextLoserMatchId) {
-      logger.warn(
-        { component: 'BracketUtils', nextLoserMatchId },
-        `[advancePlayers] Next loser match ID ${nextLoserMatchId} not found in state.matches.`
+}
+
+/** Partidas que recebem jogadores desta. */
+function downstreamKeys(state, match) {
+  const keys = [match.nextMatch, match.nextLoserMatch].filter((k) => k != null).map(String);
+  const reset = resetMatchOf(state, match);
+  if (reset) keys.push(String(match.resetMatch));
+  return keys;
+}
+
+/**
+ * Antes de mudar o vencedor de uma partida: desfaz em cascata os W.O. que
+ * dependem dela. Devolve false se alguma partida seguinte já foi disputada.
+ */
+function unwindDownstream(state, key) {
+  const match = ownMatch(state, key);
+  for (const next of downstreamKeys(state, match)) {
+    const nextMatch = ownMatch(state, next);
+    if (!nextMatch || (nextMatch.winner !== 0 && nextMatch.winner !== 1)) continue;
+    if (!nextMatch.walkover) return false;
+    if (!unwindDownstream(state, next)) return false;
+    retract(state, next);
+    nextMatch.winner = null;
+    nextMatch.walkover = false;
+  }
+  return true;
+}
+
+/**
+ * Encerra por W.O. toda partida com BYE de um lado e o adversário já
+ * conhecido, repetindo até nada mudar.
+ */
+function resolveWalkovers(state) {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const key of Object.keys(state.matches)) {
+      const match = state.matches[key];
+      if (!match || match.skipped || match.winner === 0 || match.winner === 1) continue;
+      const [a, b] = match.players;
+      if (isTbd(a) || isTbd(b) || (!isBye(a) && !isBye(b))) continue;
+      match.winner = isBye(a) && !isBye(b) ? 1 : 0;
+      match.walkover = true;
+      advance(state, key);
+      changed = true;
+    }
+  }
+}
+
+/** Campeão do chaveamento, ou null se ainda não há. */
+function getChampion(state) {
+  if (!state || !state.matches) return null;
+  const matches = Object.values(state.matches);
+  const gf = matches.find((m) => m.bracket === 'GF' && !m.isReset);
+  let decider = null;
+  if (gf) {
+    const reset = resetMatchOf(state, gf);
+    if (gf.winner === 0) decider = gf;
+    else if (gf.winner === 1 && reset && (reset.winner === 0 || reset.winner === 1))
+      decider = reset;
+    else if (gf.winner === 1 && !reset) decider = gf;
+  } else {
+    decider = matches.find((m) => m.bracket !== 'LB' && m.nextMatch == null) || null;
+    if (decider && decider.winner !== 0 && decider.winner !== 1) decider = null;
+  }
+  if (!decider) return null;
+  const champion = decider.players[decider.winner];
+  return isReal(champion) ? { name: champion.name, db_id: champion.db_id } : null;
+}
+
+class BracketError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/**
+ * Registra o resultado de uma partida e avança os jogadores.
+ *
+ * @throws {BracketError} NOT_FOUND, NOT_READY (sem os dois jogadores), DRAW
+ *   (empate não decide partida de chaveamento) ou DOWNSTREAM_PLAYED (o novo
+ *   vencedor mudaria uma partida seguinte já disputada).
+ */
+function recordMatchResult(state, key, { player1Score, player2Score, winnerIndex = null }) {
+  const match = ownMatch(state, key);
+  if (!match) throw new BracketError('NOT_FOUND', 'Partida não encontrada no chaveamento.');
+  if (match.skipped)
+    throw new BracketError('NOT_READY', 'Esta partida de desempate não será disputada.');
+  if (!isReal(match.players[0]) || !isReal(match.players[1]))
+    throw new BracketError('NOT_READY', 'A partida ainda não tem os dois jogadores definidos.');
+
+  const s1 = player1Score ?? null;
+  const s2 = player2Score ?? null;
+  let winner = winnerIndex === 0 || winnerIndex === 1 ? winnerIndex : null;
+  if (winner === null && s1 !== null && s2 !== null && s1 !== s2) winner = s1 > s2 ? 0 : 1;
+  if (winner === null)
+    throw new BracketError('DRAW', 'Informe um placar com vencedor: não há empate no chaveamento.');
+
+  const previous = match.winner === 0 || match.winner === 1 ? match.winner : null;
+  if (previous !== null && previous !== winner) {
+    if (!unwindDownstream(state, key))
+      throw new BracketError(
+        'DOWNSTREAM_PLAYED',
+        'Não é possível trocar o vencedor: a partida seguinte já foi disputada. Corrija-a primeiro.'
       );
-    }
+    retract(state, key);
   }
+
+  match.score = [s1, s2];
+  match.players[0].score = s1;
+  match.players[1].score = s2;
+  match.winner = winner;
+  match.walkover = false;
+  if (previous !== winner) {
+    advance(state, key);
+    resolveWalkovers(state);
+  }
+  state.champion = getChampion(state);
+  return { match, winnerIndex: winner, champion: state.champion };
+}
+
+/** Compatibilidade: avança a partida com o vencedor informado ou pelo placar. */
+function advancePlayersInBracket(state, completedMatchId, winnerIndexOverride = null) {
+  const match = ownMatch(state, completedMatchId);
+  if (!match) return state;
+  if (winnerIndexOverride === 0 || winnerIndexOverride === 1) match.winner = winnerIndexOverride;
+  advance(state, completedMatchId);
+  resolveWalkovers(state);
   return state;
 }
 
@@ -498,4 +459,9 @@ module.exports = {
   generateSingleEliminationBracket,
   generateDoubleEliminationBracket,
   advancePlayersInBracket,
+  recordMatchResult,
+  getChampion,
+  BracketError,
+  isBye,
+  isReal,
 };

@@ -5,8 +5,6 @@
 const bracketUtils = require('../utils/bracketUtils');
 const { runAsync } = require('../db/database');
 
-const PLACEHOLDER = { name: 'A definir', score: null, nickname: '', db_id: null };
-
 /**
  * Normaliza a chave de uma partida. Recusa nomes que alcançam o protótipo do
  * objeto, já que a chave pode vir da URL.
@@ -26,59 +24,34 @@ function getOwnMatch(state, matchKey) {
 }
 
 /**
- * Tira de uma partida seguinte os jogadores vindos de `match`. Necessário
- * quando um resultado é corrigido: sem isso o vencedor antigo continuaria
- * na próxima fase.
- */
-function clearAdvancedPlayers(state, match, targetKey) {
-  const target = getOwnMatch(state, targetKey);
-  if (!target || !Array.isArray(target.players)) return;
-
-  const sourceIds = (match.players || []).map((p) => p && p.db_id).filter((id) => id != null);
-  target.players = target.players.map((player) =>
-    player && sourceIds.includes(player.db_id) ? { ...PLACEHOLDER } : player
-  );
-}
-
-/**
- * Registra placar e vencedor de uma partida no estado e avança o vencedor
- * (e o perdedor, em dupla eliminação) para a próxima partida.
+ * Registra placar e vencedor de uma partida no estado e avança os jogadores
+ * (o perdedor também, na chave superior da dupla eliminação).
  *
  * @param {object} state Estado do chaveamento (alterado no lugar).
  * @param {string|number} matchKey Chave da partida em state.matches.
  * @param {{ player1Score: number|null, player2Score: number|null, winnerIndex?: 0|1|null }} result
- * @returns {{ match: object, winnerIndex: 0|1|null }|null} null se a partida não existe.
+ * @returns {{ match: object, winnerIndex: 0|1, champion: object|null }|null}
+ *   null se a partida não existe.
+ * @throws {bracketUtils.BracketError} resultado que o chaveamento não aceita.
  */
-function applyMatchResult(state, matchKey, { player1Score, player2Score, winnerIndex = null }) {
+function applyMatchResult(state, matchKey, result) {
   const key = safeMatchKey(matchKey);
-  if (key === null) return null;
-  const match = getOwnMatch(state, key);
-  if (!match) return null;
-
-  const scores = [player1Score ?? null, player2Score ?? null];
-  match.score = scores;
-  if (Array.isArray(match.players)) {
-    match.players.forEach((player, index) => {
-      if (player) player.score = scores[index];
-    });
-  }
-
-  let resolvedWinner = winnerIndex === 0 || winnerIndex === 1 ? winnerIndex : null;
-  if (resolvedWinner === null && scores[0] !== null && scores[1] !== null) {
-    if (scores[0] > scores[1]) resolvedWinner = 0;
-    else if (scores[1] > scores[0]) resolvedWinner = 1;
-  }
-  match.winner = resolvedWinner;
-
-  clearAdvancedPlayers(state, match, match.nextMatch);
-  clearAdvancedPlayers(state, match, match.nextLoserMatch);
-
-  if (resolvedWinner !== null && Array.isArray(match.players) && match.players.length === 2) {
-    bracketUtils.advancePlayersInBracket(state, key, resolvedWinner);
-  }
-
-  return { match, winnerIndex: resolvedWinner };
+  if (key === null || !getOwnMatch(state, key)) return null;
+  return bracketUtils.recordMatchResult(state, key, result);
 }
+
+/**
+ * Status do torneio depois de um resultado: concluído quando há campeão,
+ * de volta a "Em Andamento" se uma correção desfez o campeão.
+ */
+function statusAfterResult(currentStatus, champion) {
+  if (champion) return 'Concluído';
+  if (currentStatus === 'Concluído') return 'Em Andamento';
+  return currentStatus;
+}
+
+/** Status HTTP para cada recusa do chaveamento. */
+const BRACKET_ERROR_STATUS = { NOT_FOUND: 404, NOT_READY: 409, DRAW: 400, DOWNSTREAM_PLAYED: 409 };
 
 /**
  * Copia para a tabela `matches` os jogadores de cada partida do estado, para
@@ -100,4 +73,11 @@ async function syncMatchPlayers(tournamentId, state) {
   }
 }
 
-module.exports = { applyMatchResult, syncMatchPlayers, getOwnMatch };
+module.exports = {
+  applyMatchResult,
+  syncMatchPlayers,
+  getOwnMatch,
+  statusAfterResult,
+  BRACKET_ERROR_STATUS,
+  BracketError: bracketUtils.BracketError,
+};

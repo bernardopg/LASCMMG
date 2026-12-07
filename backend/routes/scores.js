@@ -48,126 +48,93 @@ router.post(
         });
       }
 
-      const scoreData = {
-        tournament_id: tournamentId,
-        match_id: matchId,
-        player1_score: parseInt(player1Score, 10),
-        player2_score: parseInt(player2Score, 10),
-        winner_id: winnerId || null,
-      };
+      const p1 = parseInt(player1Score, 10);
+      const p2 = parseInt(player2Score, 10);
 
-      const savedScore = await scoreModel.addScore(scoreData);
-
-      // Update tournament state (bracket)
-      try {
-        let state = tournament.state_json ? JSON.parse(tournament.state_json) : { matches: {} };
-
-        if (
-          state &&
-          typeof state === 'object' &&
-          state.matches &&
-          Object.hasOwn(state.matches, stateMatchKey)
-        ) {
-          // Prevent prototype pollution
-          if (
-            stateMatchKey === '__proto__' ||
-            stateMatchKey === 'constructor' ||
-            stateMatchKey === 'prototype'
-          ) {
-            logger.warn(
-              {
-                component: 'ScoresRoute',
-                stateMatchKey,
-                requestId: req.id,
-              },
-              `Chave stateMatchKey inválida: ${stateMatchKey} em POST /api/scores.`
-            );
-            return res.status(400).json({
-              success: false,
-              message: 'Chave stateMatchKey inválida.',
-            });
-          }
-
-          // Determine winner *index* (0 or 1) for the state_json
-          let winnerIndex = null;
-          if (savedScore.winner_id !== null && savedScore.winner_id !== undefined) {
-            if (savedScore.winner_id === match.player1_id) {
-              winnerIndex = 0;
-            } else if (savedScore.winner_id === match.player2_id) {
-              winnerIndex = 1;
-            }
-          } else if (match) {
-            // If no explicit winner_id, determine from scores
-            if (savedScore.player1_score > savedScore.player2_score) {
-              winnerIndex = 0;
-            } else if (savedScore.player2_score > savedScore.player1_score) {
-              winnerIndex = 1;
-            }
-          }
-          // Grava placar/vencedor no chaveamento e avança o vencedor de fase.
-          matchResultService.applyMatchResult(state, stateMatchKey, {
-            player1Score: savedScore.player1_score,
-            player2Score: savedScore.player2_score,
+      // O chaveamento valida o resultado antes de qualquer gravação: assim um
+      // placar recusado (empate, partida incompleta) não fica salvo pela metade.
+      const state = tournament.state_json ? JSON.parse(tournament.state_json) : { matches: {} };
+      const stateMatch = matchResultService.getOwnMatch(state, stateMatchKey);
+      let bracketResult = null;
+      if (stateMatch) {
+        let winnerIndex = null;
+        if (winnerId != null) {
+          if (winnerId === match.player1_id) winnerIndex = 0;
+          else if (winnerId === match.player2_id) winnerIndex = 1;
+        }
+        try {
+          bracketResult = matchResultService.applyMatchResult(state, stateMatchKey, {
+            player1Score: p1,
+            player2Score: p2,
             winnerIndex,
           });
-
-          await tournamentModel.updateTournamentState(tournamentId, JSON.stringify(state));
-          await matchResultService.syncMatchPlayers(tournamentId, state);
-
-          logger.info(
-            {
-              component: 'ScoresRoute',
-              scoreId: savedScore.id,
-              tournamentId,
-              matchId,
-              stateMatchKey,
-              requestId: req.id,
-            }, // Standardized logger
-            `Placar salvo e chaveamento atualizado para partida ${stateMatchKey} do torneio ${tournamentId} via /api/scores.`
-          );
-          res.status(201).json({
-            success: true,
-            message: 'Placar salvo e chaveamento atualizado!',
-            score: savedScore,
-            newState: state,
-          });
-        } else {
-          logger.warn(
-            {
-              component: 'ScoresRoute',
-              scoreId: savedScore.id,
-              tournamentId,
-              matchId,
-              stateMatchKey,
-              requestId: req.id,
-            }, // Standardized logger
-            `Partida ${stateMatchKey} (match_id DB: ${matchId}) não encontrada no state_json do torneio ${tournamentId} para atualização do chaveamento via /api/scores. Placar salvo.`
-          );
-          res.status(201).json({
-            success: true,
-            message:
-              'Placar salvo, mas partida não encontrada no estado do chaveamento para atualização automática.',
-            score: savedScore,
-          });
+        } catch (bracketError) {
+          if (!(bracketError instanceof matchResultService.BracketError)) throw bracketError;
+          return res
+            .status(matchResultService.BRACKET_ERROR_STATUS[bracketError.code] || 400)
+            .json({ success: false, code: bracketError.code, message: bracketError.message });
         }
-      } catch (stateError) {
-        logger.error(
+      }
+
+      const winnerFromBracket =
+        bracketResult && stateMatch.players[bracketResult.winnerIndex]
+          ? stateMatch.players[bracketResult.winnerIndex].db_id
+          : null;
+      const savedScore = await scoreModel.addScore({
+        tournament_id: tournamentId,
+        match_id: matchId,
+        player1_score: p1,
+        player2_score: p2,
+        winner_id: winnerId || winnerFromBracket || null,
+      });
+
+      if (!bracketResult) {
+        logger.warn(
           {
             component: 'ScoresRoute',
-            err: stateError,
+            scoreId: savedScore.id,
             tournamentId,
             stateMatchKey,
             requestId: req.id,
-          }, // Standardized logger
-          `Erro ao atualizar o estado do torneio ${tournamentId} após salvar placar para partida ${stateMatchKey}. Placar salvo.`
+          },
+          `Partida ${stateMatchKey} não está no chaveamento do torneio ${tournamentId}. Placar salvo.`
         );
-        res.status(201).json({
+        return res.status(201).json({
           success: true,
-          message: 'Placar salvo, mas ocorreu um erro ao atualizar o estado do chaveamento.',
+          message:
+            'Placar salvo, mas partida não encontrada no estado do chaveamento para atualização automática.',
           score: savedScore,
-          stateUpdateError: stateError.message,
         });
       }
+
+      await tournamentModel.updateTournamentState(tournamentId, JSON.stringify(state));
+      await matchResultService.syncMatchPlayers(tournamentId, state);
+      const nextStatus = matchResultService.statusAfterResult(
+        tournament.status,
+        bracketResult.champion
+      );
+      if (nextStatus !== tournament.status) {
+        await tournamentModel.updateTournamentStatus(tournamentId, nextStatus);
+      }
+
+      logger.info(
+        {
+          component: 'ScoresRoute',
+          scoreId: savedScore.id,
+          tournamentId,
+          stateMatchKey,
+          requestId: req.id,
+        },
+        `Placar salvo e chaveamento atualizado para partida ${stateMatchKey} do torneio ${tournamentId}.`
+      );
+      res.status(201).json({
+        success: true,
+        message: 'Placar salvo e chaveamento atualizado!',
+        score: savedScore,
+        champion: bracketResult.champion,
+        tournamentStatus: nextStatus,
+        newState: state,
+      });
     } catch (error) {
       logger.error(
         {
