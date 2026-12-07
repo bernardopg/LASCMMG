@@ -1,5 +1,4 @@
 import js from '@eslint/js';
-import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
@@ -23,20 +22,22 @@ export default [
       },
     },
     plugins: {
-      react,
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
     },
     rules: {
       ...js.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
-      // Marca como usados os identificadores referenciados em JSX (ex.: <motion.div>).
-      'react/jsx-uses-vars': 'error',
       'no-unused-vars': [
         'error',
         { varsIgnorePattern: '^[A-Z_]', args: 'none', caughtErrorsIgnorePattern: '^_' },
       ],
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // Regras do React Compiler, que este projeto não usa. Ficam como aviso:
+      // apontam padrões comuns aqui (buscar dados em useEffect, useCallback manual).
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/preserve-manual-memoization': 'warn',
+      'react-hooks/immutability': 'warn',
     },
   },
 
@@ -100,8 +101,6 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
-      // Marca como usados os identificadores referenciados em JSX (ex.: <motion.div>).
-      'react/jsx-uses-vars': 'error',
       'no-unused-vars': [
         'error',
         { varsIgnorePattern: '^[A-Z_]', args: 'none', caughtErrorsIgnorePattern: '^_' },
@@ -153,8 +152,6 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
-      // Marca como usados os identificadores referenciados em JSX (ex.: <motion.div>).
-      'react/jsx-uses-vars': 'error',
       'no-unused-vars': [
         'error',
         { varsIgnorePattern: '^[A-Z_]', args: 'none', caughtErrorsIgnorePattern: '^_' },

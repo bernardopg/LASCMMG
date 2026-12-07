@@ -60,7 +60,14 @@ const validateRequest = (schema) => {
           })),
         });
       }
-      req.query = queryValue;
+      // No Express 5, req.query é um getter somente leitura: o valor validado
+      // é gravado redefinindo a propriedade na requisição.
+      Object.defineProperty(req, 'query', {
+        value: queryValue,
+        writable: true,
+        configurable: true,
+        enumerable: true,
+      });
     }
 
     next();

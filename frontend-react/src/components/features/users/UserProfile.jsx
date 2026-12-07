@@ -64,11 +64,11 @@ const UserProfile = ({ userId, onClose, isModal = false }) => {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
 
     // Clear error for this field when user starts typing
     if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
+      setErrors((prev) => ({ ...prev, [name]: '' }));
     }
   };
 
@@ -88,7 +88,7 @@ const UserProfile = ({ userId, onClose, isModal = false }) => {
     } catch (error) {
       if (error.inner) {
         const validationErrors = {};
-        error.inner.forEach(err => {
+        error.inner.forEach((err) => {
           validationErrors[err.path] = err.message;
         });
         setErrors(validationErrors);
@@ -165,9 +165,7 @@ const UserProfile = ({ userId, onClose, isModal = false }) => {
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
-              Nome de Usuário
-            </label>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Nome de Usuário</label>
             {editing ? (
               <input
                 type="text"
@@ -185,9 +183,7 @@ const UserProfile = ({ userId, onClose, isModal = false }) => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
-              Email
-            </label>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Email</label>
             {editing ? (
               <input
                 type="email"
@@ -205,9 +201,7 @@ const UserProfile = ({ userId, onClose, isModal = false }) => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
-              Nome
-            </label>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Nome</label>
             {editing ? (
               <input
                 type="text"
@@ -225,9 +219,7 @@ const UserProfile = ({ userId, onClose, isModal = false }) => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
-              Sobrenome
-            </label>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Sobrenome</label>
             {editing ? (
               <input
                 type="text"
@@ -246,22 +238,17 @@ const UserProfile = ({ userId, onClose, isModal = false }) => {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-2">
-            Função
-          </label>
+          <label className="block text-sm font-medium text-slate-300 mb-2">Função</label>
           <p className="text-slate-100 py-2">{user?.role || 'Usuário'}</p>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-2">
-            Data de Cadastro
-          </label>
+          <label className="block text-sm font-medium text-slate-300 mb-2">Data de Cadastro</label>
           <div className="flex items-center gap-2 text-slate-100 py-2">
             <FaCalendarAlt className="w-4 h-4 text-slate-400" />
             {user?.created_at
               ? new Date(user.created_at).toLocaleDateString('pt-BR')
-              : 'Não informado'
-            }
+              : 'Não informado'}
           </div>
         </div>
 
@@ -294,9 +281,7 @@ const UserProfile = ({ userId, onClose, isModal = false }) => {
   if (isModal) {
     return (
       <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-          {content}
-        </div>
+        <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">{content}</div>
       </div>
     );
   }

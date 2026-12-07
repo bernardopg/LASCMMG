@@ -36,7 +36,9 @@ async function readJsonFile(filePath, defaultValueIfNotFound = []) {
         { component: 'FileUtils', path: filePath, err },
         `Erro ao analisar JSON do arquivo ${filePath}.`
       );
-      throw new Error(`Formato JSON inválido no arquivo ${path.basename(filePath)}`);
+      throw new Error(`Formato JSON inválido no arquivo ${path.basename(filePath)}`, {
+        cause: err,
+      });
     }
     logger.error(
       { component: 'FileUtils', path: filePath, err },
@@ -73,12 +75,13 @@ async function writeJsonFile(filePath, data) {
     );
 
     if (err.code === 'ENOSPC') {
-      throw new Error('Espaço em disco insuficiente para salvar o arquivo.');
+      throw new Error('Espaço em disco insuficiente para salvar o arquivo.', { cause: err });
     } else if (err.code === 'EPERM' || err.code === 'EACCES') {
-      throw new Error('Permissão negada para escrever o arquivo.');
+      throw new Error('Permissão negada para escrever o arquivo.', { cause: err });
     } else if (err.message.includes('ELOCKED')) {
       throw new Error(
-        'Arquivo está sendo usado por outro processo. Tente novamente em alguns instantes.'
+        'Arquivo está sendo usado por outro processo. Tente novamente em alguns instantes.',
+        { cause: err }
       );
     }
 

@@ -7,7 +7,7 @@
   "arrowParens": "always",
   "bracketSpacing": true,
   "endOfLine": "auto",
-  "jsxBracketSameLine": false,
+  "bracketSameLine": false,
   "quoteProps": "as-needed",
   "useTabs": false,
   "proseWrap": "preserve"

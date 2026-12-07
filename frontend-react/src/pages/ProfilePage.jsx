@@ -92,7 +92,9 @@ const ProfilePage = () => {
             <h2 className="text-lg sm:text-xl lg:text-2xl font-semibold text-center text-gray-100 mb-1 break-words px-2">
               {currentUser.name || currentUser.username}
             </h2>
-            <p className="text-xs sm:text-sm text-center text-slate-400 mb-4 sm:mb-6 capitalize">{currentUser.role}</p>
+            <p className="text-xs sm:text-sm text-center text-slate-400 mb-4 sm:mb-6 capitalize">
+              {currentUser.role}
+            </p>
             <div className="text-xs sm:text-sm text-slate-300 space-y-2 border-t border-slate-700 pt-4">
               <p className="break-words">
                 <strong className="block sm:inline">Username/Email:</strong>

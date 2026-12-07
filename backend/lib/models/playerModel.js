@@ -156,7 +156,8 @@ async function addPlayer(playerData) {
         `Tentativa de adicionar jogador duplicado (não excluído): ${name} (email: ${email}) no torneio ${tournament_id}.`
       );
       throw new Error(
-        `Jogador "${name}" ou email "${email}" (não excluído) já existe neste torneio.`
+        `Jogador "${name}" ou email "${email}" (não excluído) já existe neste torneio.`,
+        { cause: err }
       );
     }
     logger.error({ component: 'PlayerModel', err, playerData }, 'Erro ao adicionar jogador.');
@@ -199,14 +200,16 @@ async function createGlobalPlayer(playerData) {
         { component: 'PlayerModel', name, email },
         `Tentativa de adicionar jogador global duplicado (email existente): ${email}.`
       );
-      throw new Error(`Um jogador com o email "${email}" já existe globalmente.`);
+      throw new Error(`Um jogador com o email "${email}" já existe globalmente.`, { cause: err });
     } else if (err.message.includes('UNIQUE constraint failed')) {
       // General unique constraint
       logger.warn(
         { component: 'PlayerModel', name },
         `Tentativa de adicionar jogador global duplicado (não excluído): ${name}.`
       );
-      throw new Error(`Jogador "${name}" (ou apelido) já existe globalmente e não está excluído.`);
+      throw new Error(`Jogador "${name}" (ou apelido) já existe globalmente e não está excluído.`, {
+        cause: err,
+      });
     }
     logger.error(
       { component: 'PlayerModel', err, playerData },
@@ -320,7 +323,7 @@ async function updatePlayer(playerId, playerData) {
         { component: 'PlayerModel', playerId, email },
         `Falha ao atualizar jogador ${playerId}: email "${email}" já existe.`
       );
-      throw new Error(`O email "${email}" já está em uso por outro jogador.`);
+      throw new Error(`O email "${email}" já está em uso por outro jogador.`, { cause: err });
     }
     logger.error(
       { component: 'PlayerModel', err, playerId, playerData },
