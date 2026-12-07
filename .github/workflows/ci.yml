@@ -57,9 +57,6 @@ jobs:
     env:
       NODE_ENV: development
       REDIS_DISABLED: 'true'
-      DATA_DIR: ${{ runner.temp }}/lascmmg/data
-      AUDIT_DIR: ${{ runner.temp }}/lascmmg/audit
-      BACKUP_DIR: ${{ runner.temp }}/lascmmg/backups
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -72,8 +69,11 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: frontend-react
-      - name: Gerar segredos descartáveis
+      - name: Preparar diretórios e segredos descartáveis
         run: |
+          echo "DATA_DIR=$RUNNER_TEMP/lascmmg/data" >> "$GITHUB_ENV"
+          echo "AUDIT_DIR=$RUNNER_TEMP/lascmmg/audit" >> "$GITHUB_ENV"
+          echo "BACKUP_DIR=$RUNNER_TEMP/lascmmg/backups" >> "$GITHUB_ENV"
           echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "COOKIE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "CSRF_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
