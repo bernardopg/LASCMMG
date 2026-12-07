@@ -1,43 +1,130 @@
-describe('Smoke Test', () => {
-  it('should load the home page', () => {
-    cy.visit('/'); // Assumes baseUrl is set in cypress.config.js
-    cy.contains('LASCMMG'); // Check for a common text on the home page, adjust as needed
-  });
+/**
+ * Testes de ponta a ponta do fluxo principal.
+ *
+ * Pré-requisitos: backend e Vite rodando (npm run dev) e uma conta de
+ * administrador. O e-mail vem de `--expose ADMIN_EMAIL=...` e a senha de
+ * CYPRESS_ADMIN_PASSWORD; os valores padrão são os da conta criada por
+ * `node scripts/initialize_admin.js --username admin@example.com --password 'Admin#12345'`
+ * em um banco de testes.
+ */
+const ADMIN_EMAIL = Cypress.expose('ADMIN_EMAIL') || 'admin@example.com';
+const DEFAULT_ADMIN_PASSWORD = 'Admin#12345';
 
-  it('should navigate to the login page', () => {
-    cy.visit('/');
-    // This depends on how navigation to login is implemented
-    // For example, if there's a "Login" button/link:
-    // cy.contains('Login').click();
-    // Or directly visit:
+const fillLogin = (email, password) => {
+  cy.visit('/login');
+  cy.contains('button', 'Administrador').click();
+  cy.get('input[name="email"]').clear().type(email);
+  cy.get('input[name="password"]').clear().type(password, { log: false });
+  cy.get('button[type="submit"]').click();
+};
+
+const loginAsAdmin = () => {
+  cy.session('admin', () => {
+    // Valores sensíveis são lidos com cy.env (Cypress 16+).
+    cy.env(['ADMIN_PASSWORD']).then(({ ADMIN_PASSWORD }) => {
+      fillLogin(ADMIN_EMAIL, ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD);
+      cy.location('pathname').should('eq', '/admin');
+    });
+  });
+};
+
+describe('Acesso', () => {
+  it('mostra a tela de login', () => {
     cy.visit('/login');
-    cy.url().should('include', '/login');
-    cy.contains('Login - LASCMMG'); // Check for text on the login page
+    cy.contains('Entrar no Sistema');
+    cy.get('input[name="email"]').should('be.visible');
   });
 
-  it('should navigate to the admin dashboard page', () => {
-    // This test might require mocking authentication or setting a token in a real scenario.
-    // For a smoke test, we'll just try to visit and check for an element.
-    // If not authenticated, it should redirect to /login or show an error.
-    // For now, let's assume direct navigation for structure check.
+  it('redireciona visitante de rota protegida para o login', () => {
     cy.visit('/admin');
-    // Check for a common element on the admin dashboard
-    // If it redirects to login, this check might fail or need adjustment.
-    cy.contains('Painel Administrativo');
+    cy.location('pathname').should('eq', '/login');
   });
 
-  it('should show an error message for invalid login credentials', () => {
-    cy.visit('/login');
-    cy.get('input[name="email"]').type('wrong@example.com');
-    cy.get('input[name="password"]').type('invalidpassword');
-    cy.get('button[type="submit"]').click();
-    // Assuming error messages are displayed within a specific container or have a certain class
-    // Adjust the selector based on how error messages are rendered in Login.jsx
-    // For example, if MessageContext renders messages in a div with class 'message-error'
-    cy.contains('Falha na autenticação. Verifique suas credenciais.', {
-      timeout: 5000,
-    }); // Wait for potential API call
+  it('recusa credenciais inválidas', () => {
+    fillLogin('ninguem@example.com', 'SenhaErrada#123');
+    cy.location('pathname').should('eq', '/login');
+    cy.contains(/incorret|inválid|falha/i, { timeout: 8000 });
   });
 
-  // Add more basic navigation or critical path tests here
+  it('entra como administrador e abre o painel', () => {
+    loginAsAdmin();
+    cy.visit('/admin');
+    cy.contains('Dashboard Administrativo');
+  });
+
+  it('mostra a página 404 para rota inexistente', () => {
+    cy.visit('/rota-que-nao-existe', { failOnStatusCode: false });
+    cy.contains('404');
+  });
+});
+
+describe('Fluxo de torneio', () => {
+  const suffix = Date.now();
+  const tournamentName = `Copa Cypress ${suffix}`;
+  const players = [`Alfa ${suffix}`, `Beta ${suffix}`];
+
+  beforeEach(() => {
+    loginAsAdmin();
+  });
+
+  it('cria um torneio uma única vez', () => {
+    cy.intercept('POST', '**/api/tournaments/create').as('create');
+    cy.visit('/admin/tournaments/create');
+    cy.get('#name').type(tournamentName);
+    cy.get('#date').type('2031-03-15');
+    cy.get('#numPlayersExpected').type('2');
+    cy.contains('button[type="submit"]', 'Criar Torneio').click();
+
+    cy.wait('@create').its('response.statusCode').should('eq', 201);
+    cy.location('pathname').should('match', /^\/admin\/tournaments\/\d+-copa-cypress-/);
+    cy.contains(tournamentName);
+    // A data é de calendário: não pode aparecer um dia antes por causa do fuso.
+    cy.contains('15 de março de 2031');
+    cy.get('@create.all').should('have.length', 1);
+  });
+
+  it('cadastra jogadores, gera o chaveamento e lança o placar', () => {
+    players.forEach((name) => {
+      cy.visit('/admin/players/create');
+      cy.get('#name').type(name);
+      cy.contains('button[type="submit"]', 'Salvar Jogador').click();
+      cy.location('pathname').should('eq', '/admin/players');
+    });
+
+    cy.visit('/admin/tournaments');
+    cy.contains('tr', tournamentName).contains('a', 'Gerenciar').click();
+    cy.location('pathname').should('match', /\/manage$/);
+
+    players.forEach((name) => {
+      // O texto da opção inclui apelido e ID; seleciona pelo valor da opção.
+      cy.get('main select')
+        .contains('option', name)
+        .then(($option) => cy.get('main select').select($option.val()));
+      cy.contains('button', 'Adicionar').click();
+      cy.contains('li', name);
+    });
+
+    cy.contains('button', 'Gerar Chaveamento').click();
+    cy.contains('a', 'Lançar placar').click();
+
+    cy.get('input[name="player1Score"]').type('7');
+    cy.get('input[name="player2Score"]').type('4');
+    cy.contains(/Vencedor: (Alfa|Beta)/);
+    cy.contains('button[type="submit"]', 'Atualizar Placar').click();
+
+    cy.location('pathname').should('match', /\/manage$/);
+    cy.contains('Placar: 7 x 4');
+    cy.contains('a', 'Editar placar');
+  });
+
+  it('mostra o chaveamento e o placar nas páginas públicas', () => {
+    cy.visit('/admin/tournaments');
+    cy.contains('tr', tournamentName).contains('a', 'Gerenciar').click();
+    cy.contains('a', 'Ver Chaveamento Público').click();
+
+    cy.location('pathname').should('match', /^\/brackets/);
+    cy.contains(`Chaveamento do Torneio (${tournamentName})`);
+    cy.contains('Final');
+    players.forEach((name) => cy.contains(name));
+  });
 });

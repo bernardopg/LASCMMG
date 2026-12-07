@@ -231,8 +231,9 @@ cd frontend-react && npm test
 # Backend + frontend
 npm run test:all
 
-# E2E tests
-cd frontend-react && npm run cypress:open
+# E2E tests (backend and Vite must be running, with an admin account;
+# on headless Linux run it under xvfb-run)
+cd frontend-react && npm run test:e2e
 ```
 
 ## 🏭 Production Deployment
