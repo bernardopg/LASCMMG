@@ -4,15 +4,13 @@ import { TournamentForm } from '../../components/features/admin';
 import PageHeader from '../../components/ui/page/PageHeader'; // For consistent page titles
 import { useMessage } from '../../context/MessageContext';
 import { useTournament } from '../../context/TournamentContext';
-import { createTournamentAdmin } from '../../services/api';
 
 const CreateTournamentPage = () => {
   const { showInfo, showSuccess, showError } = useMessage();
-  const { createTournament, selectTournament } = useTournament();
+  const { createTournament } = useTournament();
   const navigate = useNavigate();
 
   const handleSubmit = async (values, { setSubmitting, resetForm }) => {
-    console.log('Valores do formulário para criar torneio:', values);
     showInfo('Criando torneio...');
 
     const payload = {
@@ -30,26 +28,15 @@ const CreateTournamentPage = () => {
     };
 
     try {
-      const response = await createTournamentAdmin(payload);
-      console.log('Resposta da criação do torneio:', response);
+      // O contexto faz a única chamada de criação e já seleciona o novo torneio.
+      // (Antes a página chamava a API e depois o contexto, criando o torneio duas vezes.)
+      const tournament = await createTournament(payload);
 
-      if (response && response.success && response.tournament && response.tournament.id) {
+      if (tournament && tournament.id) {
         showSuccess('Torneio criado com sucesso!');
         resetForm();
-
-        // Atualizar o contexto do torneio
-        try {
-          await createTournament(payload);
-          selectTournament(response.tournament.id);
-        } catch (contextError) {
-          console.warn('Erro ao atualizar contexto do torneio:', contextError);
-          // Continuar mesmo se o contexto falhar
-        }
-
-        // Redirecionar para a página do torneio criado
-        navigate(`/admin/tournaments/${response.tournament.id}`);
+        navigate(`/admin/tournaments/${tournament.id}`);
       } else {
-        console.error('Resposta inválida da API:', response);
         showError('Torneio criado, mas houve um problema com a resposta da API.');
         navigate('/admin/tournaments');
       }

@@ -296,7 +296,7 @@ const TournamentForm = memo(({ initialValues, onSubmit, isEditing = false, onCan
                     {values.date && (
                       <p>
                         <span className="text-slate-300 font-medium">Data:</span>{' '}
-                        {new Date(values.date).toLocaleDateString()}
+                        {new Date(values.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
                       </p>
                     )}
                     <p>

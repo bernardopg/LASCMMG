@@ -40,6 +40,24 @@ export default [
     },
   },
 
+  // Cypress end-to-end specs
+  {
+    files: ['cypress/**/*.js'],
+    languageOptions: {
+      globals: {
+        cy: 'readonly',
+        Cypress: 'readonly',
+        describe: 'readonly',
+        it: 'readonly',
+        before: 'readonly',
+        beforeEach: 'readonly',
+        after: 'readonly',
+        afterEach: 'readonly',
+        expect: 'readonly',
+      },
+    },
+  },
+
   // Configuration for Node.js files (config files)
   {
     files: ['*.config.js', '*.config.mjs'], // Removido tailwind.config.js e postcss.config.js daqui

@@ -42,7 +42,13 @@ const Login = () => {
       navigate(loginType === 'admin' ? '/admin' : '/');
     } catch (error) {
       console.error('Erro no login:', error);
-      showError(error.message || 'Falha na autenticação. Verifique suas credenciais.');
+      // Mostra a mensagem do servidor (ex.: senha incorreta, conta bloqueada)
+      // em vez do texto genérico do cliente HTTP.
+      showError(
+        error.response?.data?.message ||
+          error.message ||
+          'Falha na autenticação. Verifique suas credenciais.'
+      );
     } finally {
       setIsLoading(false);
       setSubmitting(false);

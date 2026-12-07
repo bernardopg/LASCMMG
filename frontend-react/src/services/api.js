@@ -10,7 +10,6 @@
  * @lastUpdated 2025-05-23
  */
 
-
 import axios from 'axios';
 import {
   ensureCsrfTokenInternal,
@@ -380,15 +379,13 @@ export const updateTournamentAdmin = async (tournamentId, tournamentData) => {
   const editableFields = {
     name: `/api/tournaments/${tournamentId}/name`,
     description: `/api/tournaments/${tournamentId}/description`,
-    date: `/api/tournaments/${tournamentId}/date`, // Assuming backend has this, if not, it needs to be added or handled
+    date: `/api/tournaments/${tournamentId}/date`,
     status: `/api/tournaments/${tournamentId}/status`,
     entry_fee: `/api/tournaments/${tournamentId}/entry_fee`,
     prize_pool: `/api/tournaments/${tournamentId}/prize_pool`,
     rules: `/api/tournaments/${tournamentId}/rules`,
-    // num_players_expected and bracket_type might not have dedicated PATCH routes
-    // and might be part of a general PUT /api/admin/tournaments/:tournamentId if that exists
-    // or require a different handling strategy.
-    // For now, only handling fields with known specific PATCH routes.
+    bracket_type: `/api/tournaments/${tournamentId}/bracket_type`,
+    num_players_expected: `/api/tournaments/${tournamentId}/num_players_expected`,
   };
 
   let success = true;

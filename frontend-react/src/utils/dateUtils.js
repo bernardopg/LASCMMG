@@ -6,10 +6,13 @@
 export const formatDateToLocale = (dateString) => {
   if (!dateString) return '';
   try {
+    // Datas de torneio são datas de calendário gravadas como meia-noite UTC.
+    // Formatar em UTC evita mostrar o dia anterior em fusos a oeste (ex.: UTC-3).
     return new Date(dateString).toLocaleDateString('pt-BR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
+      timeZone: 'UTC',
     });
   } catch (error) {
     console.error('Error formatting date:', dateString, error);

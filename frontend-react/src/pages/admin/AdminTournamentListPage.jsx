@@ -78,6 +78,7 @@ const AdminTournamentListPage = () => {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
+      timeZone: 'UTC', // data de calendário gravada como meia-noite UTC
     });
   };
 

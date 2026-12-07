@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
 import LoadingSpinner from '../components/ui/loading/LoadingSpinner';
 import { useMessage } from '../context/MessageContext';
+import { useTournament } from '../context/TournamentContext';
 import {
   createScoreAdmin,
   getPlayers,
@@ -15,7 +16,10 @@ import {
 const AddScorePage = () => {
   const { showError, showSuccess } = useMessage();
   const navigate = useNavigate();
-  const { matchId, tournamentId } = useParams();
+  const { matchId, tournamentId: routeTournamentId } = useParams();
+  const { currentTournament } = useTournament();
+  // /add-score/:matchId não traz o torneio na URL: usa o torneio selecionado.
+  const tournamentId = routeTournamentId || currentTournament?.id;
 
   const [players, setPlayers] = useState([]);
   const [matchDetails, setMatchDetails] = useState(null);
@@ -29,14 +33,26 @@ const AddScorePage = () => {
       try {
         if (isEditing && tournamentId && matchId) {
           const tournamentState = await getTournamentState(tournamentId);
-          const matchData = tournamentState.matches?.[matchId];
-          setMatchDetails(matchData || {});
+          const matches = tournamentState.matches || {};
+          const matchData = Object.hasOwn(matches, matchId) ? matches[matchId] : null;
+          const [first, second] = matchData?.players || [];
 
-          if (matchData && matchData.players) {
-            setPlayers(matchData.players || []);
+          if (!first?.db_id || !second?.db_id) {
+            // Partida inexistente ou ainda sem os dois jogadores definidos.
+            setMatchDetails(null);
+            setPlayers([]);
           } else {
-            const playersData = await getPlayers();
-            setPlayers(playersData.players || []);
+            // Converte a partida do chaveamento para o formato usado pelo formulário.
+            const player1 = { id: first.db_id, name: first.name };
+            const player2 = { id: second.db_id, name: second.name };
+            setPlayers([player1, player2]);
+            setMatchDetails({
+              player1,
+              player2,
+              player1_score: matchData.score?.[0] ?? null,
+              player2_score: matchData.score?.[1] ?? null,
+              round: matchData.roundName || '',
+            });
           }
         } else {
           const playersData = await getPlayers();
@@ -102,16 +118,26 @@ const AddScorePage = () => {
   };
 
   const handleSubmit = async (values, { setSubmitting }) => {
+    const score1 = Number(values.player1Score);
+    const score2 = Number(values.player2Score);
     const scorePayload = {
-      player1_score: Number(values.player1Score),
-      player2_score: Number(values.player2Score),
+      player1_score: score1,
+      player2_score: score2,
     };
 
     try {
       if (isEditing && tournamentId && matchId) {
-        await updateMatchScoreAdmin(tournamentId, matchId, scorePayload);
+        let winnerId = null;
+        if (score1 > score2) winnerId = matchDetails.player1.id;
+        else if (score2 > score1) winnerId = matchDetails.player2.id;
+
+        await updateMatchScoreAdmin(tournamentId, matchId, {
+          player1Score: score1,
+          player2Score: score2,
+          winnerId,
+        });
         showSuccess('Placar atualizado com sucesso!');
-        navigate(`/admin/tournaments/${tournamentId}`);
+        navigate(`/admin/tournaments/${tournamentId}/manage`);
       } else {
         const player1 = players.find((p) => p.id.toString() === values.player1Id);
         const player2 = players.find((p) => p.id.toString() === values.player2Id);
@@ -152,7 +178,9 @@ const AddScorePage = () => {
     return (
       <div className="container mx-auto px-4 py-8 text-center">
         <h1 className="text-2xl font-semibold text-red-400 mb-2">Erro ao Carregar Partida</h1>
-        <p className="text-slate-400">Erro ao carregar detalhes da partida. Tente novamente.</p>
+        <p className="text-slate-400">
+          Partida não encontrada neste torneio ou ainda sem os dois jogadores definidos.
+        </p>
       </div>
     );
   }
@@ -368,7 +396,7 @@ const AddScorePage = () => {
                     onClick={() =>
                       navigate(
                         isEditing && tournamentId
-                          ? `/admin/tournaments/${tournamentId}`
+                          ? `/admin/tournaments/${tournamentId}/manage`
                           : '/admin/scores'
                       )
                     }

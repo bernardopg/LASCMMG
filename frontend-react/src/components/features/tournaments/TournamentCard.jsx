@@ -192,6 +192,7 @@ const TournamentCard = ({ tournament, onView, onEdit, onDelete, isAdmin }) => {
             <FaCalendarAlt className="w-4 h-4 text-green-400" />
             <span className="font-medium text-sm">
               {new Date(tournament.date).toLocaleDateString('pt-BR', {
+                timeZone: 'UTC',
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric',
