@@ -634,18 +634,60 @@ async function getAllScores(options = {}) {
   }
 }
 
+/**
+ * Recalcula partidas jogadas, vitórias e derrotas de todos os jogadores a
+ * partir dos placares ativos. Os contadores em `players` só eram gravados na
+ * criação do jogador, então ranking e estatísticas ficavam sempre zerados.
+ */
+async function recalculatePlayerStats() {
+  const activeScore = '(s.is_deleted = 0 OR s.is_deleted IS NULL)';
+  await runAsync(`
+    UPDATE players SET
+      games_played = (
+        SELECT COUNT(DISTINCT s.match_id) FROM scores s JOIN matches m ON m.id = s.match_id
+        WHERE ${activeScore} AND (m.player1_id = players.id OR m.player2_id = players.id)
+      ),
+      wins = (
+        SELECT COUNT(DISTINCT s.match_id) FROM scores s
+        WHERE ${activeScore} AND s.winner_id = players.id
+      ),
+      losses = (
+        SELECT COUNT(DISTINCT s.match_id) FROM scores s JOIN matches m ON m.id = s.match_id
+        WHERE ${activeScore} AND s.winner_id IS NOT NULL AND s.winner_id <> players.id
+          AND (m.player1_id = players.id OR m.player2_id = players.id)
+      )
+  `);
+}
+
+// Toda escrita em placares recalcula as estatísticas dos jogadores.
+const withStatsRefresh =
+  (fn) =>
+  async (...args) => {
+    const result = await fn(...args);
+    try {
+      await recalculatePlayerStats();
+    } catch (err) {
+      logger.error(
+        { component: 'ScoreModel', err },
+        'Erro ao recalcular estatísticas dos jogadores.'
+      );
+    }
+    return result;
+  };
+
 module.exports = {
   getScoreById,
   getScoresByMatchId,
-  addScore,
-  updateScore,
-  deleteScore, // Added new function
+  addScore: withStatsRefresh(addScore),
+  updateScore: withStatsRefresh(updateScore),
+  deleteScore: withStatsRefresh(deleteScore),
   getScoresByTournamentId,
-  deleteScoresByTournamentId,
-  importScores,
+  deleteScoresByTournamentId: withStatsRefresh(deleteScoresByTournamentId),
+  importScores: withStatsRefresh(importScores),
   countScores,
   getAllScores,
-  restoreScore,
+  restoreScore: withStatsRefresh(restoreScore),
+  recalculatePlayerStats,
 };
 
 // The actual restoreScore function definition is below

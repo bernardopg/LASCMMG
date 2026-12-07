@@ -144,6 +144,20 @@ describe('Fluxo de torneio', () => {
     expect(missing.status).toBe(404);
   });
 
+  it('atualiza partidas, vitórias e derrotas dos jogadores a partir dos placares', () => {
+    const stats = (dbId) =>
+      database.db.prepare('SELECT games_played, wins, losses FROM players WHERE id = ?').get(dbId);
+
+    // Partida 1 corrigida: o segundo jogador venceu. Partida 2: o primeiro venceu.
+    const [m1Loser, m1Winner] = state.matches['1'].players;
+    const [m2Winner, m2Loser] = state.matches['2'].players;
+
+    expect(stats(m1Winner.db_id)).toEqual({ games_played: 1, wins: 1, losses: 0 });
+    expect(stats(m1Loser.db_id)).toEqual({ games_played: 1, wins: 0, losses: 1 });
+    expect(stats(m2Winner.db_id)).toEqual({ games_played: 1, wins: 1, losses: 0 });
+    expect(stats(m2Loser.db_id)).toEqual({ games_played: 1, wins: 0, losses: 1 });
+  });
+
   it('edita propriedades individuais do torneio', async () => {
     const description = await client
       .patch(`/api/tournaments/${tournamentId}/description`, adminToken)
@@ -212,5 +226,20 @@ describe('Fluxo de torneio', () => {
 
     const removed = await client.delete(`/api/admin/backup/${fileName}`, adminToken);
     expect(removed.status).toBe(200);
+  });
+
+  it('lista na lixeira só os itens excluídos, com paginação coerente', async () => {
+    const empty = await client.get('/api/admin/trash?page=1&limit=10', adminToken);
+    expect(empty.status).toBe(200);
+    expect(empty.body).toMatchObject({ items: [], totalItems: 0, totalPages: 1 });
+
+    const playerId = state.matches['1'].players[0].db_id;
+    const removed = await client.delete(`/api/admin/players/${playerId}`, adminToken);
+    expect(removed.status).toBe(200);
+
+    const trash = await client.get('/api/admin/trash?page=1&limit=10', adminToken);
+    expect(trash.body.totalItems).toBe(1);
+    expect(trash.body.totalPages).toBe(1);
+    expect(trash.body.items).toEqual([expect.objectContaining({ id: playerId, type: 'player' })]);
   });
 });

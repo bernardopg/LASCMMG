@@ -399,6 +399,12 @@ app.use(globalErrorHandler);
 async function startServer() {
   try {
     await applyDatabaseMigrations();
+    // Corrige contadores de jogadores gravados antes do recálculo automático.
+    await require('./lib/models/scoreModel')
+      .recalculatePlayerStats()
+      .catch((err) =>
+        logger.error({ err }, 'Falha ao recalcular estatísticas dos jogadores na inicialização.')
+      );
     await connectToRedis(); // Initialize Redis connection
 
     // Initialize performance optimizations

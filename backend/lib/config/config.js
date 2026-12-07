@@ -16,8 +16,10 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
 // Configurações de segurança
 const RATE_LIMIT = {
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 15 * 60 * 1000, // 15 minutes
+  // Each admin screen makes 5-10 API calls, so 100 per window was reached
+  // within minutes of normal use. Login has its own, much stricter limiter.
   max:
-    parseInt(process.env.RATE_LIMIT_MAX_REQUESTS, 10) || (NODE_ENV === 'development' ? 1000 : 100), // Increased for dev
+    parseInt(process.env.RATE_LIMIT_MAX_REQUESTS, 10) || (NODE_ENV === 'development' ? 5000 : 1000),
 };
 
 // Configurações do banco de dados

@@ -213,6 +213,8 @@ async function deleteMatchesByTournamentId(tournamentId) {
   const sql = 'DELETE FROM matches WHERE tournament_id = ?';
   try {
     const result = await runAsync(sql, [tournamentId]);
+    // Os placares saem junto (ON DELETE CASCADE); atualiza os contadores.
+    await require('./scoreModel').recalculatePlayerStats();
     return result.changes;
   } catch (err) {
     logger.error(
