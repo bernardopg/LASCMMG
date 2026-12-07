@@ -359,7 +359,7 @@ const ManageTournamentPage = () => {
           Jogadores inscritos ({players.length})
         </h2>
         {players.length > 0 ? (
-          <ul className="mt-4 flex flex-wrap gap-2">
+          <ul className="list-none pl-0 space-y-0 mt-4 flex flex-wrap gap-2">
             {players.map((p) => (
               <li key={p.id}>
                 <Link
@@ -397,7 +397,7 @@ const ManageTournamentPage = () => {
                   {isDouble && group.bracket !== 'GF' ? `${BRACKET_LABELS[group.bracket]} · ` : ''}
                   {group.round.replace(/^(WB|LB) /, '')}
                 </h3>
-                <ul className="divide-y divide-slate-700/50">
+                <ul className="list-none pl-0 space-y-0 divide-y divide-slate-700/50">
                   {group.items.map(([key, match]) => (
                     <MatchRow key={key} matchKey={key} match={match} tournamentId={tournamentId} />
                   ))}

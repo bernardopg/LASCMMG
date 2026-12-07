@@ -119,7 +119,7 @@ const PlayerProfilePage = () => {
 
       <section className="rounded-2xl border border-slate-700 bg-slate-800/60 p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-slate-100">Sobre</h2>
-        <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+        <ul className="list-none pl-0 space-y-0 mt-3 flex flex-wrap gap-2 text-sm">
           {player.gender && (
             <li className="inline-flex items-center gap-2 rounded-full border border-slate-600 px-3 py-1 text-slate-300">
               <FaVenusMars aria-hidden="true" /> {player.gender}
@@ -161,7 +161,7 @@ const PlayerProfilePage = () => {
         {history.length === 0 ? (
           <p className="p-6 text-sm text-slate-400">Nenhuma partida disputada ainda.</p>
         ) : (
-          <ul className="divide-y divide-slate-700">
+          <ul className="list-none pl-0 space-y-0 divide-y divide-slate-700">
             {history.map((match) => (
               <li
                 key={match.id}

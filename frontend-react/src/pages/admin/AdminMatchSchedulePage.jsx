@@ -144,7 +144,7 @@ const AdminMatchSchedulePage = () => {
             <p className="border-b border-slate-700 px-4 py-3 text-sm text-slate-400 sm:px-6">
               {scheduledCount} de {matches.length} partidas agendadas
             </p>
-            <ul className="divide-y divide-slate-700">
+            <ul className="list-none pl-0 space-y-0 divide-y divide-slate-700">
               {matches.map((match) => {
                 const [a, b] = match.players;
                 const draft = drafts[match.key] || '';

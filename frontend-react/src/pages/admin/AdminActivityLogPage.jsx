@@ -157,7 +157,10 @@ const AdminActivityLogPage = () => {
             Nenhuma atividade registrada{action ? ' para este filtro' : ''}.
           </p>
         ) : (
-          <ol className="divide-y divide-slate-700" aria-label="Atividades">
+          <ol
+            className="list-none pl-0 space-y-0 divide-y divide-slate-700"
+            aria-label="Atividades"
+          >
             {entries.map((entry) => {
               const href = targetLink(entry);
               const label = ACTION_LABELS[entry.action] || entry.action;

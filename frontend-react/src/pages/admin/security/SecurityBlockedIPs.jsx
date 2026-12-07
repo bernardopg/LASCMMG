@@ -209,7 +209,7 @@ const SecurityBlockedIPs = () => {
             Nenhum IP bloqueado no momento.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-700">
+          <ul className="list-none pl-0 space-y-0 divide-y divide-slate-700">
             {blockedIps.map((ipInfo) => (
               <li
                 key={ipInfo.ip_address}

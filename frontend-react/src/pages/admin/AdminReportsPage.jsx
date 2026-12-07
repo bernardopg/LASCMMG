@@ -171,7 +171,7 @@ const AdminReportsPage = () => {
         {tournaments.length === 0 ? (
           <p className="p-6 text-sm text-slate-400">Nenhum torneio cadastrado.</p>
         ) : (
-          <ul className="divide-y divide-slate-700">
+          <ul className="list-none pl-0 space-y-0 divide-y divide-slate-700">
             {tournaments.map((t) => {
               const percent = t.total ? Math.round((t.played / t.total) * 100) : 0;
               return (
