@@ -30,7 +30,12 @@ export default [
     rules: {
       ...js.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Marca como usados os identificadores referenciados em JSX (ex.: <motion.div>).
+      'react/jsx-uses-vars': 'error',
+      'no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^[A-Z_]', args: 'none', caughtErrorsIgnorePattern: '^_' },
+      ],
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
@@ -50,7 +55,10 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^[A-Z_]', args: 'none', caughtErrorsIgnorePattern: '^_' },
+      ],
     },
   },
 
@@ -58,6 +66,7 @@ export default [
   {
     files: [
       'vite.config.js',
+      'cypress.config.js',
       'vitest.*.config.js',
       'eslint.config.js',
       'tailwind.config.js',
@@ -73,7 +82,12 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Marca como usados os identificadores referenciados em JSX (ex.: <motion.div>).
+      'react/jsx-uses-vars': 'error',
+      'no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^[A-Z_]', args: 'none', caughtErrorsIgnorePattern: '^_' },
+      ],
     },
   },
 
@@ -121,7 +135,12 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Marca como usados os identificadores referenciados em JSX (ex.: <motion.div>).
+      'react/jsx-uses-vars': 'error',
+      'no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^[A-Z_]', args: 'none', caughtErrorsIgnorePattern: '^_' },
+      ],
     },
   },
 ];

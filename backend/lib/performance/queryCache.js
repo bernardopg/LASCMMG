@@ -1,5 +1,7 @@
 const { logger } = require('../logger/logger');
-const { redisClient } = require('../db/redisClient');
+// O cache de queries usa apenas memória local; o cliente Redis compartilhado
+// fica reservado ao estado de autenticação e segurança.
+const redisClient = null;
 
 class QueryCache {
   constructor() {

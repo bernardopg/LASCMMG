@@ -281,7 +281,8 @@ async function logSuspiciousActivity(ip, type, details) {
 }
 
 function honeypotMiddleware(req, res, next) {
-  const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+  // req.ip respeita 'trust proxy'; ler X-Forwarded-For direto permitiria forjar o IP.
+  const ip = req.ip || req.socket.remoteAddress;
 
   if (blockedIPs[ip]) {
     const blockInfo = blockedIPs[ip];

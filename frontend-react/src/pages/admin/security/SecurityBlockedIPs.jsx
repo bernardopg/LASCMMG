@@ -8,7 +8,7 @@ import { blockIpManually, getBlockedIps, unblockIp } from '../../../services/api
 const SecurityBlockedIPs = () => {
   const [blockedIps, setBlockedIps] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error] = useState('');
   const { showError, showSuccess } = useMessage(); // Corrigido
 
   const [currentPage, setCurrentPage] = useState(1);

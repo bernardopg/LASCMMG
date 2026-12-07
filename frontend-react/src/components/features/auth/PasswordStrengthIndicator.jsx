@@ -15,7 +15,7 @@ const PasswordStrengthIndicator = ({ password, showDetails = true }) => {
       { test: /[A-Z]/.test(password), message: 'Letra maiúscula', points: 1 },
       { test: /[0-9]/.test(password), message: 'Número', points: 1 },
       {
-        test: /[!@#$%^&*()_+-=[\]{};':"\\|,.<>/?]/.test(password),
+        test: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password),
         message: 'Caractere especial',
         points: 1,
       },
@@ -129,30 +129,4 @@ const PasswordStrengthIndicator = ({ password, showDetails = true }) => {
   );
 };
 
-export default PasswordStrengthIndicator;<environment_details>
-# VSCode Visible Files
-frontend-react/src/components/features/auth/FormField.jsx
-
-# VSCode Open Tabs
-frontend-react/src/components/common/LoadingSpinner.jsx
-frontend-react/src/components/layouts/Header.jsx
-frontend-react/src/components/ui/loading/LoadingSpinner.jsx
-frontend-react/src/components/ui/navigation/index.js
-frontend-react/src/components/layouts/sidebar/Sidebar.jsx
-frontend-react/src/components/features/admin/AdminPlayersTable.jsx
-frontend-react/src/components/features/admin/AdminScoresTable.jsx
-frontend-react/src/components/features/admin/AdminTrashTable.jsx
-frontend-react/src/components/features/admin/ImportPlayersModal.jsx
-frontend-react/src/components/features/admin/TournamentForm.jsx
-frontend-react/src/components/features/auth/AuthLayout.jsx
-frontend-react/src/components/features/auth/FormField.jsx
-
-# Current Time
-22/08/2025, 1:56:52 AM (America/Sao_Paulo, UTC-3:00)
-
-# Context Window Usage
-144.391 / 1.000K tokens used (14%)
-
-# Current Mode
-ACT MODE
-</environment_details>
+export default PasswordStrengthIndicator;

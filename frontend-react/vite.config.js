@@ -94,6 +94,12 @@ export default defineConfig({
       },
     }),
   ],
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./vitest.setup.js'],
+    include: ['src/**/*.test.{js,jsx}'],
+  },
   build: {
     sourcemap: true, // Optional: generate sourcemaps for production
   },

@@ -5,8 +5,8 @@
  * Checks database, Redis, filesystem, and system resources.
  */
 
-const { getSyncConnection } = require('../db/database');
-const { resilientRedisClient } = require('../db/resilientRedisClient');
+const { getSyncConnection, DB_PATH } = require('../db/database');
+const { getClient, isRedisConnected } = require('../db/redisClient');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -27,7 +27,7 @@ function checkDatabase() {
 
     if (result && result.test === 1) {
       // Get database file size
-      const dbPath = path.join(__dirname, '../../../data/database.sqlite');
+      const dbPath = DB_PATH;
       let dbSize = 0;
       try {
         const stats = fs.statSync(dbPath);
@@ -75,25 +75,25 @@ async function checkRedis() {
     const testKey = 'health:check:test';
     const testValue = Date.now().toString();
 
+    const client = await getClient();
+
     // Test write
-    await resilientRedisClient.set(testKey, testValue, { EX: 10 });
+    await client.set(testKey, testValue, { EX: 10 });
 
     // Test read
-    const retrievedValue = await resilientRedisClient.get(testKey);
+    const retrievedValue = await client.get(testKey);
     const responseTime = Date.now() - startTime;
 
     // Cleanup
-    await resilientRedisClient.del(testKey);
+    await client.del(testKey);
 
-    const isUsingFallback = resilientRedisClient.isUsingFallback();
-    const stats = resilientRedisClient.getFallbackStats();
+    const isUsingFallback = !isRedisConnected();
 
     if (retrievedValue === testValue) {
       return {
         status: isUsingFallback ? 'degraded' : 'healthy',
         mode: isUsingFallback ? 'memory-fallback' : 'redis',
         responseTime: `${responseTime}ms`,
-        fallbackCacheSize: stats.memoryCacheSize,
         message: isUsingFallback
           ? 'Redis unavailable, using memory fallback'
           : 'Redis is operational',

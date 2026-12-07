@@ -304,7 +304,7 @@ router.post('/optimize-indexes', authMiddleware, roleMiddleware(['admin']), asyn
 
 /**
  * @route GET /api/admin/performance/query-plan/:encodedQuery
- * @desc Analisa plano de execução de uma query específica
+ * @desc Analisa plano de execução de uma query já registrada pelo analisador
  * @access Admin only
  */
 router.get(
@@ -316,9 +316,26 @@ router.get(
       const { encodedQuery } = req.params;
       const { params = '[]' } = req.query;
 
-      // Decodificar query
-      const sql = Buffer.from(encodedQuery, 'base64').toString('utf-8');
-      const queryParams = JSON.parse(params);
+      // Só analisa queries que a aplicação já executou e registrou: o SQL usado
+      // vem do registro interno, nunca do texto enviado pelo cliente.
+      const requestedSql = Buffer.from(encodedQuery, 'base64').toString('utf-8');
+      const sql = queryAnalyzer.getTrackedQuery(requestedSql);
+      if (!sql) {
+        return res.status(404).json({
+          success: false,
+          message: 'Query não encontrada entre as queries registradas pelo analisador.',
+        });
+      }
+
+      let queryParams;
+      try {
+        queryParams = JSON.parse(params);
+      } catch {
+        return res.status(400).json({ success: false, message: 'Parâmetros inválidos.' });
+      }
+      if (!Array.isArray(queryParams)) {
+        return res.status(400).json({ success: false, message: 'Parâmetros inválidos.' });
+      }
 
       const plan = await queryAnalyzer.analyzeQueryPlan(sql, queryParams);
 

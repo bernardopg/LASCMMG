@@ -42,7 +42,7 @@ async function getMatchesByTournamentId(tournamentId, options = {}) {
     player2_name: 'player2_name', // Alias from JOIN
   };
 
-  const effectiveOrderBy = columnMap[orderBy] || 'match_number'; // Default to 'match_number'
+  const effectiveOrderBy = Object.hasOwn(columnMap, orderBy) ? columnMap[orderBy] : 'match_number'; // Default to 'match_number'
   const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
     ? order.toUpperCase()
     : 'ASC';

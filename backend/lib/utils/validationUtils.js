@@ -95,12 +95,12 @@ const passwordSchema = Joi.string()
   .pattern(new RegExp('^(?=.*[a-z])')) // Must contain a lowercase letter
   .pattern(new RegExp('^(?=.*[A-Z])')) // Must contain an uppercase letter
   .pattern(new RegExp('^(?=.*[0-9])')) // Must contain a digit
-  .pattern(new RegExp('^(?=.*[!@#$%^&*])')) // Must contain a special character
+  .pattern(/[^A-Za-z0-9\s]/) // Must contain a special character (same rule as the frontend)
   .required()
   .messages({
     'string.min': 'A senha deve ter no mínimo {#limit} caracteres.',
     'string.pattern.base':
-      'A senha deve conter pelo menos uma letra minúscula, uma maiúscula, um número e um caractere especial (!@#$%^&*).',
+      'A senha deve conter pelo menos uma letra minúscula, uma maiúscula, um número e um caractere especial.',
     'string.empty': 'A senha não pode estar vazia.',
     'any.required': 'A senha é um campo obrigatório.',
   });
@@ -560,13 +560,15 @@ const assignPlayerSchema = {
 };
 
 // Schema para validação de refresh token
-const refreshTokenSchema = Joi.object({
-  refreshToken: Joi.string().required().messages({
-    'string.base': 'O refresh token deve ser uma string',
-    'string.empty': 'O refresh token não pode estar vazio',
-    'any.required': 'O refresh token é obrigatório',
+const refreshTokenSchema = {
+  body: Joi.object({
+    refreshToken: Joi.string().required().messages({
+      'string.base': 'O refresh token deve ser uma string',
+      'string.empty': 'O refresh token não pode estar vazio',
+      'any.required': 'O refresh token é obrigatório',
+    }),
   }),
-});
+};
 
 // Schema for User Registration
 const userRegistrationSchema = {

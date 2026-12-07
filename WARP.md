@@ -201,7 +201,7 @@ npm run health-check
 ### Security Implementation
 - **CSRF Protection**: Token-based with cookie validation
 - **Rate Limiting**: General API (100 req/15min) + stricter login limits (10 req/15min)
-- **XSS Protection**: xss-clean middleware
+- **XSS Protection**: Content-Security-Policy (Helmet), Joi input validation and React output escaping
 - **Helmet**: CSP with per-request nonces via X-Request-Id
 - **Honeypot**: Bot detection on admin pages
 - **Cookies**: Signed, httpOnly, secure in production

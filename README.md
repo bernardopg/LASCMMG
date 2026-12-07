@@ -47,9 +47,9 @@ LASCMMG is a full-stack JavaScript application for managing billiards tournament
 
 ## 📋 Prerequisites
 
-- **Node.js** 18+ LTS (v20 recommended)
+- **Node.js** 22.12+ (v24 LTS recommended)
 - **npm** or **pnpm** package manager
-- **Redis** server (local or Docker)
+- **Redis** server (local or Docker) — required in production; in development the app falls back to an in-memory store when Redis is unreachable
 - **SQLite3** (included with better-sqlite3)
 
 ## 🚀 Quick Start
@@ -87,11 +87,11 @@ CSRF_SECRET=your-32-char-random-string
 
 # Rate Limiting
 RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX=100
+RATE_LIMIT_MAX_REQUESTS=100
 
 # Database
-DB_PATH=./backend/data/lascmmg.db
-DB_BACKUP_PATH=./backend/backups/
+DATA_DIR=./data
+BACKUP_DIR=./backups
 
 # Redis
 REDIS_URL=redis://localhost:6379
@@ -228,6 +228,9 @@ npm run test:coverage
 # Frontend tests
 cd frontend-react && npm test
 
+# Backend + frontend
+npm run test:all
+
 # E2E tests
 cd frontend-react && npm run cypress:open
 ```
@@ -253,8 +256,10 @@ pm2 startup
 ```
 
 ### Production Checklist
+- [ ] Frontend built (`npm run build --prefix frontend-react`) — the backend serves `frontend-react/dist`
 - [ ] HTTPS via reverse proxy (nginx/Apache)
 - [ ] Strong, unique security secrets
+- [ ] Redis running and reachable (without it, token revocation and lockouts live in process memory and are lost on restart)
 - [ ] Redis authentication enabled
 - [ ] Database backup automation
 - [ ] Log rotation configured

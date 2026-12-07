@@ -69,7 +69,7 @@ class QueryAnalyzer {
    * Normaliza a query removendo valores específicos para agrupamento
    */
   normalizeQuery(sql) {
-    return sql.replace(/\?/g, '?').replace(/\s+/g, ' ').trim().toLowerCase();
+    return sql.replace(/\s+/g, ' ').trim().toLowerCase();
   }
 
   /**
@@ -106,6 +106,16 @@ class QueryAnalyzer {
       totalTime: Math.round(stats.totalTime),
       lastExecuted: stats.lastExecuted,
     }));
+  }
+
+  /**
+   * Retorna o SQL original de uma query já registrada pelo analisador, ou null.
+   * Permite analisar planos apenas de queries que a própria aplicação executou.
+   */
+  getTrackedQuery(sql) {
+    if (typeof sql !== 'string') return null;
+    const stats = this.queryStats.get(this.normalizeQuery(sql));
+    return stats ? stats.query : null;
   }
 
   /**

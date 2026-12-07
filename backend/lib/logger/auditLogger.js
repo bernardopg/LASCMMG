@@ -451,9 +451,24 @@ function closeAudit() {
 }
 
 // API do módulo
+/**
+ * Forma curta de registrar um evento de sistema: log('evento', { userId, ...detalhes }).
+ */
+function log(action, details = {}) {
+  const { userId, ...rest } = details || {};
+  return logAction(
+    userId !== undefined && userId !== null ? String(userId) : 'system',
+    String(action).toUpperCase(),
+    'system',
+    String(action),
+    rest
+  );
+}
+
 module.exports = {
   initialize: initializeAudit,
   logAction,
+  log,
   queryAuditLog,
   verifyIntegrity: verifyAuditIntegrity,
   middleware: auditMiddleware,

@@ -10,15 +10,13 @@
  * @lastUpdated 2025-05-23
  */
 
-/* eslint-env browser */
+
 import axios from 'axios';
 import {
   ensureCsrfTokenInternal,
-  getCurrentCsrfToken,
   clearCsrfToken as clearCsrfState, // Renamed to avoid conflict if any
   getCsrfErrorRetryCount,
   incrementCsrfErrorRetryCount,
-  resetCsrfErrorRetryCount,
   isCsrfRetryLimitExceeded,
   CSRF_ERROR_RETRY_MAX, // Import for logging
 } from './csrfService';
@@ -95,7 +93,6 @@ api.interceptors.request.use(
     config._requestId = requestId;
 
     const protectedMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
-    const localCurrentCsrfToken = getCurrentCsrfToken(); // Get token from service
 
     // Add CSRF token to mutating requests
     if (protectedMethods.includes(config.method.toUpperCase())) {
@@ -404,7 +401,7 @@ export const updateTournamentAdmin = async (tournamentId, tournamentData) => {
         try {
           await api.patch(editableFields[field], { [field]: tournamentData[field] });
         } catch (error) {
-          console.error(`Error updating tournament field ${field}:`, error);
+          console.error('Error updating tournament field %s:', field, error);
           success = false;
           errors.push({ field, message: error.response?.data?.message || error.message });
         }
@@ -430,7 +427,7 @@ export const updateTournamentAdmin = async (tournamentId, tournamentData) => {
       errors,
     };
   } catch (error) {
-    console.error(`Error fetching tournament details after update for ${tournamentId}:`, error);
+    console.error('Error fetching tournament details after update for %s:', tournamentId, error);
     return {
       success: false,
       tournament: null,

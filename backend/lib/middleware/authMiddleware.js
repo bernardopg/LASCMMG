@@ -210,21 +210,10 @@ const authMiddleware = async (req, res, next) => {
     await updateUserActivity(req.user.id);
 
     // Pass a function to revoke the token for logout routes
-    req.revokeToken = async () => {
-      const blacklisted = await blacklistToken(token, decoded);
-      // Limpar também o rastreamento de atividade da sessão no logout
-      const redis = await getRedis();
-      if (redis) {
-        try {
-          await redis.del(`${AUTH_CONFIG.redisActiveSessionPrefix}${req.user.id}`);
-        } catch (delError) {
-          logger.error('AuthMiddleware', 'Erro ao limpar chave de sessão ativa no logout', {
-            error: delError.message,
-          });
-        }
-      }
-      return blacklisted;
-    };
+    // O token revogado entra na blacklist. O registro de atividade é por usuário
+    // e é compartilhado entre sessões, então não é apagado aqui: removê-lo
+    // derrubaria as outras sessões abertas do mesmo usuário.
+    req.revokeToken = () => blacklistToken(token, decoded);
 
     next();
   } catch (error) {

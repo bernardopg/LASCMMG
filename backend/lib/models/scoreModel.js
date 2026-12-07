@@ -291,7 +291,9 @@ async function getScoresByTournamentId(tournamentId, options = {}) {
     is_deleted: 's.is_deleted',
   };
 
-  const effectiveOrderBy = columnMap[orderBy] || 's.completed_at'; // Default to 's.completed_at'
+  const effectiveOrderBy = Object.hasOwn(columnMap, orderBy)
+    ? columnMap[orderBy]
+    : 's.completed_at'; // Default to 's.completed_at'
   const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
     ? order.toUpperCase()
     : 'DESC';
@@ -526,7 +528,7 @@ async function getAllScores(options = {}) {
     is_deleted: 's.is_deleted',
   };
 
-  const effectiveOrderBy = columnMap[sortBy] || 's.completed_at'; // Default to 's.completed_at'
+  const effectiveOrderBy = Object.hasOwn(columnMap, sortBy) ? columnMap[sortBy] : 's.completed_at'; // Default to 's.completed_at'
   const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
     ? order.toUpperCase()
     : 'DESC';

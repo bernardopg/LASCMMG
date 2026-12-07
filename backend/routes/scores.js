@@ -55,7 +55,12 @@ router.post('/', authMiddleware, validateRequest(newScoreSchema), async (req, re
     try {
       let state = tournament.state_json ? JSON.parse(tournament.state_json) : { matches: {} };
 
-      if (state && typeof state === 'object' && state.matches && state.matches[stateMatchKey]) {
+      if (
+        state &&
+        typeof state === 'object' &&
+        state.matches &&
+        Object.hasOwn(state.matches, stateMatchKey)
+      ) {
         // Prevent prototype pollution
         if (
           stateMatchKey === '__proto__' ||

@@ -27,7 +27,7 @@ async function getAllTournaments(options = {}) {
     is_deleted: 'is_deleted',
   };
 
-  const effectiveOrderBy = columnMap[orderBy] || 'date';
+  const effectiveOrderBy = Object.hasOwn(columnMap, orderBy) ? columnMap[orderBy] : 'date';
   const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
     ? order.toUpperCase()
     : 'DESC';
@@ -69,8 +69,13 @@ async function getTournamentById(id, includeDeleted = false) {
     throw new Error('ID do torneio não fornecido');
   }
 
+  // O estado do chaveamento fica em tournament_state; sem o JOIN, state_json
+  // nunca era devolvido e as rotas de estado, agenda e placar não funcionavam.
   let { sql, params } = addTournamentIsDeletedFilter(
-    'SELECT * FROM tournaments t WHERE t.id = ?',
+    `SELECT t.*, ts.state_json
+     FROM tournaments t
+     LEFT JOIN tournament_state ts ON ts.tournament_id = t.id
+     WHERE t.id = ?`,
     [id],
     includeDeleted
   );
@@ -619,7 +624,7 @@ async function getTournamentsByStatus(statuses = [], options = {}) {
     is_deleted: 'is_deleted',
   };
 
-  const effectiveOrderBy = columnMap[orderBy] || 'date';
+  const effectiveOrderBy = Object.hasOwn(columnMap, orderBy) ? columnMap[orderBy] : 'date';
   const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
     ? order.toUpperCase()
     : 'DESC';

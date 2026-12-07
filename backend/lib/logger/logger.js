@@ -57,6 +57,24 @@ const logger = pino(
     //   // Adicionar outros campos estáticos aqui
     // },
     timestamp: pino.stdTimeFunctions.isoTime, // Formato de timestamp ISO
+    hooks: {
+      // Parte do código chama logger.x('Componente', 'mensagem', { dados }).
+      // O pino trataria 'Componente' como a mensagem e descartaria o resto;
+      // aqui a chamada é convertida para o formato ({ component, ...dados }, 'mensagem').
+      logMethod(args, method) {
+        if (
+          args.length >= 2 &&
+          typeof args[0] === 'string' &&
+          typeof args[1] === 'string' &&
+          !args[0].includes('%')
+        ) {
+          const [component, message, extra] = args;
+          const fields = extra && typeof extra === 'object' ? extra : {};
+          return method.call(this, { component, ...fields }, message);
+        }
+        return method.apply(this, args);
+      },
+    },
   },
   // Usar o transporte configurado apenas se não estiver em ambiente de teste
   // e se não for para logar queries do DB (que já usa console.log)

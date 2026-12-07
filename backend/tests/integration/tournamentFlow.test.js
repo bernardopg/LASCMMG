@@ -1,0 +1,140 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import database from '../../lib/db/database';
+import { createClient, loginAsAdmin, loginAsUser, prepareDatabase } from '../helpers/testApp';
+
+describe('Fluxo de torneio', () => {
+  let client;
+  let adminToken;
+  let userToken;
+  let tournamentId;
+  let state;
+
+  beforeAll(async () => {
+    await prepareDatabase();
+    client = await createClient();
+    adminToken = await loginAsAdmin(client);
+    userToken = await loginAsUser(client);
+  });
+
+  it('cria o torneio e inscreve jogadores', async () => {
+    const created = await client
+      .post('/api/tournaments/create', adminToken)
+      .send({ name: 'Copa Fluxo', date: '2030-03-01', numPlayersExpected: 4 });
+    expect(created.status).toBe(201);
+    tournamentId = created.body.tournamentId;
+
+    for (const PlayerName of ['Ana', 'Bia', 'Caio', 'Davi']) {
+      const added = await client
+        .post(`/api/tournaments/${tournamentId}/players`, adminToken)
+        .send({ PlayerName });
+      expect(added.status).toBe(201);
+    }
+
+    const players = await client.get(`/api/tournaments/${tournamentId}/players`);
+    expect(players.body.players).toHaveLength(4);
+  });
+
+  it('gera o chaveamento e devolve o estado salvo', async () => {
+    const generated = await client
+      .post(`/api/tournaments/${tournamentId}/generate-bracket`, adminToken)
+      .send({});
+    expect(generated.status).toBe(200);
+
+    const response = await client.get(`/api/tournaments/${tournamentId}/state`);
+    expect(response.status).toBe(200);
+    state = response.body;
+    expect(Object.keys(state.matches)).toEqual(['1', '2', '3']);
+    expect(state.matches['1'].players).toHaveLength(2);
+  });
+
+  it('grava as partidas do chaveamento no banco', () => {
+    const rows = database.db
+      .prepare('SELECT match_number FROM matches WHERE tournament_id = ? ORDER BY match_number')
+      .all(tournamentId);
+    expect(rows.map((row) => row.match_number)).toEqual([1, 2, 3]);
+  });
+
+  it('registra placar por usuário autenticado e atualiza o chaveamento', async () => {
+    const match = database.db
+      .prepare('SELECT id, player1_id FROM matches WHERE tournament_id = ? AND match_number = 2')
+      .get(tournamentId);
+
+    const saved = await client.post('/api/scores', userToken).send({
+      tournamentId,
+      matchId: match.id,
+      player1Score: 3,
+      player2Score: 0,
+      winnerId: match.player1_id,
+      stateMatchKey: '2',
+    });
+    expect(saved.status).toBe(201);
+
+    const updated = (await client.get(`/api/tournaments/${tournamentId}/state`)).body;
+    expect(updated.matches['2'].score).toEqual([3, 0]);
+    expect(updated.matches['2'].winner).toBe(0);
+
+    const scores = await client.get(`/api/tournaments/${tournamentId}/scores`);
+    expect(scores.body.totalScores).toBe(1);
+  });
+
+  it('atualiza vencedor e agenda de uma partida', async () => {
+    const winner = await client
+      .patch(`/api/tournaments/${tournamentId}/matches/1/winner`, adminToken)
+      .send({ winnerId: state.matches['1'].players[0].db_id, player1Score: 2, player2Score: 1 });
+    expect(winner.status).toBe(200);
+    expect(winner.body.newState.matches['1'].winner).toBe(0);
+
+    const missing = await client
+      .patch(`/api/tournaments/${tournamentId}/matches/999/winner`, adminToken)
+      .send({ winnerId: null, player1Score: 0, player2Score: 0 });
+    expect(missing.status).toBe(404);
+  });
+
+  it('edita propriedades individuais do torneio', async () => {
+    const description = await client
+      .patch(`/api/tournaments/${tournamentId}/description`, adminToken)
+      .send({ description: 'Nova descrição' });
+    expect(description.status).toBe(200);
+    expect(description.body.tournament.description).toBe('Nova descrição');
+
+    const invalid = await client
+      .patch(`/api/tournaments/${tournamentId}/status`, adminToken)
+      .send({ status: 'Inexistente' });
+    expect(invalid.status).toBe(400);
+  });
+
+  it('expõe estatísticas do torneio e do painel admin', async () => {
+    const stats = await client.get(`/api/tournaments/${tournamentId}/stats`, userToken);
+    expect(stats.status).toBe(200);
+    expect(stats.body.stats.tournamentInfo.totalMatches).toBe(3);
+
+    const admin = await client.get('/api/admin/stats', adminToken);
+    expect(admin.status).toBe(200);
+    expect(admin.body.stats.players.total).toBeGreaterThanOrEqual(4);
+
+    const users = await client.get('/api/admin/users', adminToken);
+    expect(users.status).toBe(200);
+    expect(users.body.users.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('cria, restaura e remove backup mantendo os dados', async () => {
+    const created = await client.post('/api/admin/backup/create', adminToken).send({});
+    expect(created.status).toBe(201);
+    const fileName = created.body.backup.fileName;
+
+    await client
+      .patch(`/api/tournaments/${tournamentId}/description`, adminToken)
+      .send({ description: 'Alterada depois do backup' });
+
+    const restored = await client
+      .post('/api/admin/backup/restore', adminToken)
+      .send({ backupFileName: fileName, force: true });
+    expect(restored.status).toBe(200);
+
+    const tournament = await client.get(`/api/tournaments/${tournamentId}`);
+    expect(tournament.body.tournament.description).toBe('Nova descrição');
+
+    const removed = await client.delete(`/api/admin/backup/${fileName}`, adminToken);
+    expect(removed.status).toBe(200);
+  });
+});

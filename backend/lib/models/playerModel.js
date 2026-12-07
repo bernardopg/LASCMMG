@@ -33,7 +33,7 @@ async function getPlayersByTournamentId(tournamentId, options = {}) {
     skill_level: 'skill_level',
   };
 
-  const effectiveOrderBy = columnMap[orderBy] || 'name';
+  const effectiveOrderBy = Object.hasOwn(columnMap, orderBy) ? columnMap[orderBy] : 'name';
   const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
     ? order.toUpperCase()
     : 'ASC';
@@ -685,7 +685,7 @@ async function getAllPlayers(options = {}) {
     is_deleted: 'is_deleted',
   };
 
-  const effectiveOrderBy = columnMap[sortBy] || 'name';
+  const effectiveOrderBy = Object.hasOwn(columnMap, sortBy) ? columnMap[sortBy] : 'name';
   const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
     ? order.toUpperCase()
     : 'ASC';

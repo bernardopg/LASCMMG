@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const Joi = require('joi');
 const { authMiddleware } = require('../lib/middleware/authMiddleware');
+const { roleMiddleware } = require('../lib/middleware/roleMiddleware');
 const tournamentModel = require('../lib/models/tournamentModel');
 const playerModel = require('../lib/models/playerModel');
 const scoreModel = require('../lib/models/scoreModel');
@@ -32,6 +33,49 @@ const {
 } = require('../lib/utils/validationUtils');
 
 const router = express.Router();
+
+// Rotas que alteram torneios exigem papel de administrador.
+const requireAdmin = roleMiddleware('admin');
+
+/**
+ * Schema de corpo `{ campo: valor }` para as rotas PATCH que alteram uma única
+ * propriedade do torneio, reaproveitando a regra do campo em updateTournamentSchema.
+ */
+function singleFieldBody(field) {
+  return Joi.object({
+    [field]: updateTournamentSchema.body.extract(field).required(),
+  });
+}
+
+/**
+ * Converte um nome em slug [a-z0-9-] sem hífens nas pontas.
+ * Percorre a string uma única vez, sem regex com retrocesso sobre entrada do usuário.
+ */
+function slugify(value) {
+  const parts = [];
+  let current = '';
+  for (const char of String(value).toLowerCase().slice(0, 200)) {
+    if ((char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')) {
+      current += char;
+    } else if (current) {
+      parts.push(current);
+      current = '';
+    }
+  }
+  if (current) parts.push(current);
+  return parts.join('-');
+}
+
+/**
+ * Retorna a partida do estado do torneio somente se a chave for própria do objeto.
+ * Evita que chaves como `__proto__` ou `constructor` vindas da URL alcancem o protótipo.
+ */
+function getOwnMatch(state, matchKey) {
+  if (!state || !state.matches || typeof state.matches !== 'object') return null;
+  if (!Object.hasOwn(state.matches, matchKey)) return null;
+  const match = state.matches[matchKey];
+  return match && typeof match === 'object' ? match : null;
+}
 
 // Middleware para detectar e loggar tentativas de IDs suspeitos
 const detectSuspiciousIds = (req, res, next) => {
@@ -151,7 +195,7 @@ router.get('/', validateRequest(paginationQuerySchema), async (req, res) => {
 });
 
 // GET /api/tournaments/trash - List soft-deleted/cancelled tournaments (admin only)
-router.get('/trash', authMiddleware, async (req, res) => {
+router.get('/trash', authMiddleware, requireAdmin, async (req, res) => {
   try {
     const trashedTournamentsData = await tournamentModel.getTournamentsByStatus(['Cancelado']);
     res.json(trashedTournamentsData.tournaments);
@@ -171,6 +215,7 @@ router.get('/trash', authMiddleware, async (req, res) => {
 router.post(
   '/create',
   authMiddleware,
+  requireAdmin,
   // upload.single('playersFile'), // Removed multer for this JSON endpoint
   // handleMulterError, // Removed multer error handler
   validateRequest(createTournamentSchema),
@@ -187,18 +232,14 @@ router.post(
       rules,
     } = req.body;
 
-    const sanitizedName = name;
-    const tournamentId = `${Date.now()}-${sanitizedName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')}`;
+    const tournamentId = `${Date.now()}-${slugify(name)}`;
 
     const finalNumPlayersExpected = numPlayersExpected !== undefined ? numPlayersExpected : 32; // Default if undefined
     const finalEntryFee = entry_fee !== undefined ? entry_fee : null; // Default to null if undefined
 
     try {
       const initialTournamentState = {
-        tournamentName: sanitizedName,
+        tournamentName: name,
         description: description || '',
         num_players_expected: finalNumPlayersExpected, // Use Joi validated or defaulted value
         bracket_type: bracket_type, // Joi schema provides default 'single-elimination'
@@ -207,7 +248,7 @@ router.post(
       };
       const newTournamentData = {
         id: tournamentId,
-        name: sanitizedName,
+        name,
         date,
         description: initialTournamentState.description,
         num_players_expected: initialTournamentState.num_players_expected,
@@ -223,7 +264,7 @@ router.post(
         {
           component: 'TournamentsRoute',
           tournamentId: createdTournament.id,
-          name: sanitizedName,
+          name,
           requestId: req.id,
         },
         `Torneio ${createdTournament.id} criado.`
@@ -327,6 +368,7 @@ router.get(
 router.post(
   '/:tournamentId/state',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({ ...tournamentIdParamSchema, ...tournamentStateSchema }),
   async (req, res) => {
@@ -420,6 +462,7 @@ router.get(
 router.post(
   '/:tournamentId/players',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({
     ...tournamentIdParamSchema,
@@ -485,6 +528,7 @@ router.post(
 router.post(
   '/:tournamentId/assign_player',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({ ...tournamentIdParamSchema, ...assignPlayerSchema }),
   async (req, res) => {
@@ -547,6 +591,7 @@ router.post(
 router.post(
   '/:tournamentId/players/import',
   authMiddleware, // Auth check
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest(tournamentIdParamSchema), // Validate tournamentId in params first
   upload.single('jsonFile'), // Then Multer for file
@@ -654,6 +699,7 @@ router.post(
 router.post(
   '/:tournamentId/players/update',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({
     ...tournamentIdParamSchema,
@@ -722,6 +768,7 @@ router.get(
 router.post(
   '/:tournamentId/scores/update',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({ ...tournamentIdParamSchema, ...updateScoresSchema }),
   async (req, res) => {
@@ -762,6 +809,7 @@ router.post(
 router.post(
   '/:tournamentId/generate-bracket',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest(tournamentIdParamSchema),
   async (req, res) => {
@@ -827,6 +875,16 @@ router.post(
       await tournamentModel.updateTournamentState(tournamentId, JSON.stringify(newBracketState));
       await tournamentModel.updateTournamentStatus(tournamentId, 'Em Andamento'); // Update status
 
+      // Grava as partidas do chaveamento na tabela `matches`; o registro de
+      // placares (POST /api/scores) e as estatísticas dependem dela.
+      const matchImport = await matchModel.importMatchesFromState(tournamentId, newBracketState);
+      if (matchImport.errors.length > 0) {
+        logger.warn(
+          { component: 'TournamentsRoute', tournamentId, errors: matchImport.errors },
+          'Chaveamento gerado, mas algumas partidas não foram gravadas na tabela de partidas.'
+        );
+      }
+
       logger.info(
         'TournamentsRoute',
         `Chaveamento gerado e salvo para torneio ${tournamentId}. Status alterado para "Em Andamento".`,
@@ -855,6 +913,7 @@ router.post(
 router.post(
   '/:tournamentId/reset',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest(tournamentIdParamSchema),
   async (req, res) => {
@@ -900,10 +959,11 @@ router.post(
 router.patch(
   '/:tournamentId/name',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({
     ...tournamentIdParamSchema,
-    body: updateTournamentSchema.body.extract('name'),
+    body: singleFieldBody('name'),
   }),
   async (req, res) => {
     const { tournamentId } = req.params;
@@ -961,10 +1021,11 @@ router.patch(
 router.patch(
   '/:tournamentId/description',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({
     ...tournamentIdParamSchema,
-    body: updateTournamentSchema.body.extract('description'),
+    body: singleFieldBody('description'),
   }),
   async (req, res) => {
     const { tournamentId } = req.params;
@@ -1016,10 +1077,11 @@ router.patch(
 router.patch(
   '/:tournamentId/entry_fee',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({
     ...tournamentIdParamSchema,
-    body: updateTournamentSchema.body.extract('entry_fee'),
+    body: singleFieldBody('entry_fee'),
   }),
   async (req, res) => {
     const { tournamentId } = req.params;
@@ -1052,10 +1114,11 @@ router.patch(
 router.patch(
   '/:tournamentId/prize_pool',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({
     ...tournamentIdParamSchema,
-    body: updateTournamentSchema.body.extract('prize_pool'),
+    body: singleFieldBody('prize_pool'),
   }),
   async (req, res) => {
     const { tournamentId } = req.params;
@@ -1087,10 +1150,11 @@ router.patch(
 router.patch(
   '/:tournamentId/rules',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({
     ...tournamentIdParamSchema,
-    body: updateTournamentSchema.body.extract('rules'),
+    body: singleFieldBody('rules'),
   }),
   async (req, res) => {
     const { tournamentId } = req.params;
@@ -1120,10 +1184,11 @@ router.patch(
 router.patch(
   '/:tournamentId/status',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest({
     ...tournamentIdParamSchema,
-    body: updateTournamentSchema.body.extract('status'),
+    body: singleFieldBody('status'),
   }),
   async (req, res) => {
     const { tournamentId } = req.params;
@@ -1159,6 +1224,7 @@ router.patch(
 router.patch(
   '/:tournamentId/matches/:matchId/schedule',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest(updateMatchScheduleSchema),
   async (req, res) => {
@@ -1169,8 +1235,9 @@ router.patch(
       if (!tournament)
         return res.status(404).json({ success: false, message: 'Torneio não encontrado.' });
       let state = tournament.state_json ? JSON.parse(tournament.state_json) : { matches: {} };
-      if (state.matches && state.matches[routeMatchId]) {
-        state.matches[routeMatchId].schedule = schedule;
+      const match = getOwnMatch(state, routeMatchId);
+      if (match) {
+        match.schedule = schedule;
         await tournamentModel.updateTournamentState(tournamentId, JSON.stringify(state));
         logger.info(
           'TournamentsRoute',
@@ -1203,6 +1270,7 @@ router.patch(
 router.patch(
   '/:tournamentId/matches/:matchId/winner',
   authMiddleware,
+  requireAdmin,
   detectSuspiciousIds,
   validateRequest(updateMatchWinnerSchema),
   async (req, res) => {
@@ -1213,17 +1281,18 @@ router.patch(
       if (!tournament)
         return res.status(404).json({ success: false, message: 'Torneio não encontrado.' });
       let state = tournament.state_json ? JSON.parse(tournament.state_json) : { matches: {} };
-      if (state.matches && state.matches[routeMatchId]) {
-        state.matches[routeMatchId].score = [player1Score, player2Score];
+      const match = getOwnMatch(state, routeMatchId);
+      if (match) {
+        match.score = [player1Score, player2Score];
         let winnerPlayerIndex = null;
         if (winnerId !== null && winnerId !== undefined) {
-          const matchPlayers = state.matches[routeMatchId].players;
+          const matchPlayers = match.players;
           if (matchPlayers && matchPlayers[0] && matchPlayers[0].db_id === winnerId)
             winnerPlayerIndex = 0;
           else if (matchPlayers && matchPlayers[1] && matchPlayers[1].db_id === winnerId)
             winnerPlayerIndex = 1;
         }
-        state.matches[routeMatchId].winner = winnerPlayerIndex;
+        match.winner = winnerPlayerIndex;
         await tournamentModel.updateTournamentState(tournamentId, JSON.stringify(state));
         logger.info(
           'TournamentsRoute',
