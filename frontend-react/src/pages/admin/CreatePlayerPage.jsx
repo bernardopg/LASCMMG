@@ -62,7 +62,7 @@ const CreatePlayerPage = () => {
   const secondaryButtonClasses = `${buttonBaseClasses} bg-slate-600 hover:bg-slate-500 text-slate-100 focus:ring-slate-400`;
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="Adicionar Novo Jogador Global"
         icon={FaUserPlus}

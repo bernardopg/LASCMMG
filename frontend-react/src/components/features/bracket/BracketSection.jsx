@@ -51,8 +51,8 @@ const BracketSection = ({ title, matches, roundPrefix, selectedMatchId, onMatchC
   // End of sorting logic
 
   return (
-    <div className="mb-6 md:mb-8 p-3 md:p-4 border border-gray-700 rounded-lg bg-gray-800 bg-opacity-50">
-      <h3 className="text-lg md:text-xl font-semibold text-[var(--color-secondary)] mb-3 md:mb-4 pb-2 border-b border-gray-600">
+    <div className="mb-6 md:mb-8 p-3 md:p-4 border border-slate-700 rounded-lg bg-slate-900/40">
+      <h3 className="text-lg md:text-xl font-semibold text-amber-400 mb-3 md:mb-4 pb-2 border-b border-gray-600">
         {title}
       </h3>
       <div className="bracket-display flex flex-row overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-900 relative">

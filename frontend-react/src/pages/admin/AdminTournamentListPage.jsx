@@ -19,6 +19,7 @@ import {
   generateTournamentBracket,
   getTournaments,
 } from '../../services/api';
+import { formatBracketType } from '../../utils/tournamentLabels';
 
 const AdminTournamentListPage = () => {
   const [tournaments, setTournaments] = useState([]);
@@ -122,9 +123,56 @@ const AdminTournamentListPage = () => {
     }
   };
 
+  const renderActions = (tournament) => (
+    <div className="flex flex-wrap gap-2 items-center justify-start">
+      <Link
+        to={`/admin/tournaments/${tournament.id}/edit`}
+        className={outlineButtonClasses}
+        title="Editar"
+      >
+        <FaEdit className="mr-1 h-3.5 w-3.5" /> Editar
+      </Link>
+      <Link
+        to={`/admin/tournaments/${tournament.id}/manage`}
+        className={outlineButtonClasses}
+        title="Gerenciar Estado e Chaveamento"
+      >
+        <FaCog className="mr-1 h-3.5 w-3.5" /> Gerenciar
+      </Link>
+      <button
+        onClick={() => handleDeleteTournament(tournament.id, tournament.name)}
+        className={errorButtonClasses}
+        title="Excluir"
+        disabled={actionLoading === tournament.id}
+      >
+        {actionLoading === tournament.id ? (
+          <FaSpinner className="animate-spin mr-1 h-3.5 w-3.5" />
+        ) : (
+          <FaTrash className="mr-1 h-3.5 w-3.5" />
+        )}
+        Excluir
+      </button>
+      {tournament.status === 'Pendente' && (
+        <button
+          onClick={() => handleGenerateBracket(tournament.id)}
+          className={outlineButtonClasses}
+          title="Gerar Chaveamento"
+          disabled={actionLoading === tournament.id}
+        >
+          {actionLoading === tournament.id ? (
+            <FaSpinner className="animate-spin mr-1 h-3.5 w-3.5" />
+          ) : (
+            <FaSitemap className="mr-1 h-3.5 w-3.5" />
+          )}
+          Chaveamento
+        </button>
+      )}
+    </div>
+  );
+
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex justify-between items-center mb-8">
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">
         <PageHeader
           title="Gerenciar Torneios"
           icon={FaTrophy}
@@ -154,96 +202,75 @@ const AdminTournamentListPage = () => {
       )}
 
       {!loading && tournaments.length > 0 && (
-        <div className={`${cardBaseClasses} overflow-x-auto`}>
-          <table className="min-w-full divide-y divide-slate-700">
-            <thead className="bg-slate-700/50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                  Nome
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                  Data
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                  Tipo
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                  Ações
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-slate-800 divide-y divide-slate-700">
-              {tournaments.map((tournament) => (
-                <tr key={tournament.id} className="hover:bg-slate-700/50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-100">
-                    {tournament.name}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-300">
-                    {formatDate(tournament.date)}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+        <div className={`${cardBaseClasses} overflow-hidden`}>
+          <ul className="md:hidden divide-y divide-slate-700">
+            {tournaments.map((tournament) => (
+              <li key={tournament.id} className="p-4 space-y-3">
+                <div>
+                  <p className="font-medium text-slate-100 break-words">{tournament.name}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                    <span>{formatDate(tournament.date)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatBracketType(tournament.bracket_type, 'N/A')}</span>
                     <span
-                      className={`px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusBadgeClasses(tournament.status)}`}
+                      className={`px-2 py-0.5 inline-flex font-semibold rounded-full ${getStatusBadgeClasses(tournament.status)}`}
                     >
                       {tournament.status}
                     </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-300">
-                    {tournament.bracket_type?.replace('-', ' ') || 'N/A'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <div className="flex flex-wrap gap-2 items-center justify-start">
-                      <Link
-                        to={`/admin/tournaments/${tournament.id}/edit`}
-                        className={outlineButtonClasses}
-                        title="Editar"
-                      >
-                        <FaEdit className="mr-1 h-3.5 w-3.5" /> Editar
-                      </Link>
-                      <Link
-                        to={`/admin/tournaments/${tournament.id}/manage`}
-                        className={outlineButtonClasses}
-                        title="Gerenciar Estado e Chaveamento"
-                      >
-                        <FaCog className="mr-1 h-3.5 w-3.5" /> Gerenciar
-                      </Link>
-                      <button
-                        onClick={() => handleDeleteTournament(tournament.id, tournament.name)}
-                        className={errorButtonClasses}
-                        title="Excluir"
-                        disabled={actionLoading === tournament.id}
-                      >
-                        {actionLoading === tournament.id ? (
-                          <FaSpinner className="animate-spin mr-1 h-3.5 w-3.5" />
-                        ) : (
-                          <FaTrash className="mr-1 h-3.5 w-3.5" />
-                        )}
-                        Excluir
-                      </button>
-                      {tournament.status === 'Pendente' && (
-                        <button
-                          onClick={() => handleGenerateBracket(tournament.id)}
-                          className={outlineButtonClasses}
-                          title="Gerar Chaveamento"
-                          disabled={actionLoading === tournament.id}
-                        >
-                          {actionLoading === tournament.id ? (
-                            <FaSpinner className="animate-spin mr-1 h-3.5 w-3.5" />
-                          ) : (
-                            <FaSitemap className="mr-1 h-3.5 w-3.5" />
-                          )}
-                          Chaveamento
-                        </button>
-                      )}
-                    </div>
-                  </td>
+                  </div>
+                </div>
+                {renderActions(tournament)}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-700">
+              <thead className="bg-slate-700/50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
+                    Nome
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
+                    Data
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
+                    Tipo
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
+                    Ações
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="bg-slate-800 divide-y divide-slate-700">
+                {tournaments.map((tournament) => (
+                  <tr key={tournament.id} className="hover:bg-slate-700/50">
+                    <td className="px-6 py-4 text-sm font-medium text-slate-100 min-w-[14rem]">
+                      {tournament.name}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-300">
+                      {formatDate(tournament.date)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm">
+                      <span
+                        className={`px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusBadgeClasses(tournament.status)}`}
+                      >
+                        {tournament.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-300">
+                      {formatBracketType(tournament.bracket_type, 'N/A')}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      {renderActions(tournament)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {totalPages > 1 && (
             <div className="py-4 px-6 flex justify-between items-center text-sm text-slate-400 border-t border-slate-700">
               <span>

@@ -35,103 +35,69 @@ const securityMenuItems = [
   },
 ];
 
-const AdminSecuritySidebar = memo(() => {
-  const location = useLocation();
+const isActivePath = (pathname, path) =>
+  path === '/admin/security' ? pathname === path : pathname.startsWith(path);
 
-  const isActive = (path) => {
-    if (path === '/admin/security') {
-      return location.pathname === path;
-    }
-    return location.pathname.startsWith(path);
-  };
+/**
+ * Abas do painel de segurança. Rolam na horizontal em telas estreitas.
+ */
+const AdminSecurityTabs = memo(() => {
+  const { pathname } = useLocation();
 
   return (
-    <aside
-      className="w-64 shrink-0 bg-slate-800 text-slate-200 flex flex-col border-r border-slate-700"
-      role="navigation"
-      aria-label="Menu de segurança"
-    >
-      {/* Header */}
-      <div className="p-6 border-b border-slate-700">
-        <h1 className="text-xl font-semibold text-white">Painel de Segurança</h1>
-        <p className="text-sm text-slate-400 mt-1">Administração e monitoramento</p>
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-grow p-4 space-y-2" aria-label="Navegação de segurança">
-        {securityMenuItems.map((item) => {
-          const IconComponent = item.icon;
-          const active = isActive(item.path);
-
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200
-                         focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-1 focus:ring-offset-slate-800
-                         ${
-                           active
-                             ? 'bg-amber-600 text-white shadow-lg border border-amber-500'
-                             : 'text-slate-300 hover:bg-slate-700 hover:text-white hover:border-slate-600 border border-transparent'
-                         }`}
-              aria-label={`${item.name} - ${item.description}`}
-              title={item.description}
-              aria-current={active ? 'page' : undefined}
-            >
-              <IconComponent
-                className={`w-5 h-5 mr-3 ${active ? 'text-white' : 'text-slate-400'}`}
-                aria-hidden="true"
-              />
-              <span>{item.name}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* Footer */}
-      <div className="p-4 border-t border-slate-700 mt-auto">
-        <Link
-          to="/admin"
-          className="flex items-center px-4 py-3 rounded-lg text-sm font-medium text-slate-300
-                     hover:bg-slate-700 hover:text-white transition-all duration-200
-                     focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-1 focus:ring-offset-slate-800
-                     border border-transparent hover:border-slate-600"
-          aria-label="Voltar ao painel administrativo principal"
-        >
-          <MdArrowBack className="w-5 h-5 mr-3 text-slate-400" aria-hidden="true" />
-          Voltar ao Admin
-        </Link>
-      </div>
-    </aside>
+    <nav className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Navegação de segurança">
+      {securityMenuItems.map((item) => {
+        const IconComponent = item.icon;
+        const active = isActivePath(pathname, item.path);
+        return (
+          <Link
+            key={item.path}
+            to={item.path}
+            title={item.description}
+            aria-current={active ? 'page' : undefined}
+            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap border transition-colors
+                        focus:outline-none focus:ring-2 focus:ring-amber-400
+                        ${
+                          active
+                            ? 'bg-amber-600 text-white border-amber-500'
+                            : 'text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white'
+                        }`}
+          >
+            <IconComponent className="w-4 h-4" aria-hidden="true" />
+            {item.name}
+          </Link>
+        );
+      })}
+    </nav>
   );
 });
 
-AdminSecuritySidebar.displayName = 'AdminSecuritySidebar';
+AdminSecurityTabs.displayName = 'AdminSecurityTabs';
 
 const AdminSecurityLayout = ({ children }) => {
   return (
-    <div className="flex min-h-full bg-slate-900 rounded-xl overflow-hidden">
-      <AdminSecuritySidebar />
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Optional Header */}
-        <header className="bg-slate-800 shadow-sm border-b border-slate-700">
-          <div className="px-6 py-4">
-            <h1 className="text-xl font-semibold text-slate-200">Administração de Segurança</h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Gerencie configurações de segurança, monitore ameaças e configure proteções
-            </p>
-          </div>
-        </header>
-
-        {/* Main Content */}
-        {/* O <main> da página já vem do AppLayout; aqui é só uma região. */}
-        <section
-          className="flex-1 overflow-y-auto p-6 bg-slate-900"
-          aria-label="Conteúdo do painel de segurança"
+    <div className="mx-auto w-full max-w-7xl space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">Administração de Segurança</h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Gerencie configurações de segurança, monitore ameaças e configure proteções
+          </p>
+        </div>
+        <Link
+          to="/admin"
+          className="shrink-0 inline-flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-white"
         >
-          {children}
-        </section>
+          <MdArrowBack className="w-4 h-4" aria-hidden="true" />
+          Voltar ao Admin
+        </Link>
       </div>
+
+      <AdminSecurityTabs />
+
+      <section className="min-w-0" aria-label="Conteúdo do painel de segurança">
+        {children}
+      </section>
     </div>
   );
 };

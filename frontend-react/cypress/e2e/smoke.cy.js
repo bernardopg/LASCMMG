@@ -128,3 +128,41 @@ describe('Fluxo de torneio', () => {
     players.forEach((name) => cy.contains(name));
   });
 });
+
+describe('Layout e conta', () => {
+  beforeEach(() => {
+    loginAsAdmin();
+  });
+
+  it('navega pelo menu lateral no celular sem rolagem horizontal', () => {
+    cy.viewport(375, 760);
+    cy.visit('/admin');
+    cy.get('button[aria-label="Abrir menu"]').click();
+    cy.get('#app-sidebar').within(() => {
+      cy.contains('a', 'Torneios').click();
+    });
+    cy.location('pathname').should('eq', '/tournaments');
+    cy.get('#app-sidebar').should('not.be.visible');
+    cy.document().then((doc) => {
+      expect(doc.documentElement.scrollWidth).to.be.at.most(doc.documentElement.clientWidth);
+    });
+  });
+
+  it('cria um backup pela tela de configurações', () => {
+    cy.intercept('POST', '**/api/admin/backup/create').as('backup');
+    cy.visit('/admin/settings');
+    cy.contains('h1', 'Configurações');
+    cy.contains('button', 'Criar backup').click();
+    cy.wait('@backup').its('response.statusCode').should('eq', 201);
+    cy.contains('li', /\.(sqlite|db)/);
+  });
+
+  it('sai da conta pelo menu lateral', () => {
+    cy.viewport(1280, 800);
+    cy.visit('/admin');
+    cy.get('#app-sidebar').contains('button', 'Sair').click();
+    cy.location('pathname').should('eq', '/login');
+    cy.visit('/admin');
+    cy.location('pathname').should('eq', '/login');
+  });
+});

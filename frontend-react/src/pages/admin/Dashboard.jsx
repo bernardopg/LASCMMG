@@ -98,7 +98,7 @@ const ActionCard = ({ title, description, icon, to, buttonText }) => {
 };
 
 const Dashboard = () => {
-  const { user } = useAuth();
+  const { currentUser: user } = useAuth();
   const { showError } = useMessage();
 
   const [stats, setStats] = useState({
@@ -280,16 +280,16 @@ const Dashboard = () => {
   const cardBaseClasses = 'bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700';
 
   return (
-    <div className="py-6 bg-slate-900 min-h-screen">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <div>
+      <div className="mx-auto w-full max-w-7xl">
         <div className="mb-8">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <PageHeader
               title="Dashboard Administrativo"
               subtitle={`Bem-vindo, ${user?.name || 'Administrador'}!`}
               smallMargin={true}
             />
-            <div className="mt-4 md:mt-0 flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Link to="/admin/reports" className={`${outlineButtonClasses} text-sm`}>
                 <FaChartBar className="w-4 h-4 mr-2" />
                 Relatórios
@@ -318,7 +318,7 @@ const Dashboard = () => {
           <div className="space-y-8">
             <div className="mb-8">
               <h2 className="text-xl font-semibold mb-4 text-slate-200">Estatísticas Gerais</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <StatCard
                   title="Total de Jogadores"
                   value={stats?.totalPlayers || 0}
@@ -346,10 +346,10 @@ const Dashboard = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-1">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+              <div className="xl:col-span-1">
                 <h2 className="text-xl font-semibold mb-4 text-slate-200">Ações Rápidas</h2>
-                <div className="grid grid-cols-1 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-4">
                   <ActionCard
                     title="Gerenciar Jogadores"
                     description="Adicione, edite ou remova jogadores do sistema."
@@ -374,7 +374,7 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              <div className="lg:col-span-2">
+              <div className="xl:col-span-2">
                 <h2 className="text-xl font-semibold mb-4 text-slate-200">Atividade Recente</h2>
                 <div className={`${cardBaseClasses} overflow-hidden`}>
                   {recentActivity.length === 0 ? (

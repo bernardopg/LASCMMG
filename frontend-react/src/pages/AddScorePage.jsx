@@ -176,7 +176,7 @@ const AddScorePage = () => {
 
   if (isEditing && !matchDetails) {
     return (
-      <div className="container mx-auto px-4 py-8 text-center">
+      <div className="mx-auto w-full max-w-7xl text-center">
         <h1 className="text-2xl font-semibold text-red-400 mb-2">Erro ao Carregar Partida</h1>
         <p className="text-slate-400">
           Partida não encontrada neste torneio ou ainda sem os dois jogadores definidos.
@@ -203,7 +203,7 @@ const AddScorePage = () => {
         };
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="mx-auto w-full max-w-7xl">
       <h2 className="text-3xl font-bold text-white mb-8 text-center">
         {isEditing ? 'Editar Placar da Partida' : 'Adicionar Novo Placar'}
       </h2>

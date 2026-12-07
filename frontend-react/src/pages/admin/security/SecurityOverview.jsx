@@ -252,7 +252,7 @@ const SecurityOverview = () => {
 
   return (
     <div className="space-y-8">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
           title="Visão Geral de Segurança"
           icon={FaShieldAlt}

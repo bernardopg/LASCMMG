@@ -76,12 +76,12 @@ const BracketPage = () => {
   const bracketTitle = tournamentState?.tournament?.name || currentTournament?.name;
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h2 className="text-3xl font-bold text-white mb-6">
+    <div className="mx-auto w-full max-w-7xl">
+      <h1 className="text-2xl sm:text-3xl font-bold text-white mb-6 break-words">
         Chaveamento do Torneio {bracketTitle ? `(${bracketTitle})` : ''}
-      </h2>
+      </h1>
 
-      <div className="bg-slate-800 rounded-xl p-6 border border-slate-700 min-h-[400px]">
+      <div className="bg-slate-800 rounded-xl p-3 sm:p-6 border border-slate-700 min-h-[400px]">
         {loading ? (
           <div className="flex flex-col justify-center items-center py-10 min-h-[300px]">
             <LoadingSpinner size="lg" />
@@ -103,7 +103,11 @@ const BracketPage = () => {
           <div className="space-y-8">
             {matchesByBracket.WB.length > 0 && (
               <BracketSection
-                title="Chave Superior (Winners)"
+                title={
+                  bracketType === 'double-elimination'
+                    ? 'Chave Superior (Vencedores)'
+                    : 'Chave Principal'
+                }
                 matches={matchesByBracket.WB}
                 roundPrefix={bracketType === 'double-elimination' ? 'WB ' : ''}
                 selectedMatchId={selectedMatchId}
@@ -113,7 +117,7 @@ const BracketPage = () => {
 
             {bracketType === 'double-elimination' && matchesByBracket.LB.length > 0 && (
               <BracketSection
-                title="Chave Inferior (Losers)"
+                title="Chave Inferior (Perdedores)"
                 matches={matchesByBracket.LB}
                 roundPrefix="LB "
                 selectedMatchId={selectedMatchId}

@@ -152,7 +152,7 @@ const PlayerCard = ({ player, onView, onEdit, onDelete, isAdmin }) => {
         </div>
 
         {/* Stats Section */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 gap-3 mb-6">
           {[
             {
               label: 'Ranking',

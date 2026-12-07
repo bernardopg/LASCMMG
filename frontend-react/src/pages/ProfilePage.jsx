@@ -80,7 +80,7 @@ const ProfilePage = () => {
   const primaryButtonClasses = `${buttonBaseClasses} bg-lime-600 hover:bg-lime-700 text-white focus:ring-lime-500`;
 
   return (
-    <div className="container mx-auto px-4 py-6 sm:py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-100 mb-6 sm:mb-8 lg:mb-10 text-center sm:text-left">
         Meu Perfil
       </h1>

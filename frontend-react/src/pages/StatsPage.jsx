@@ -127,7 +127,7 @@ const StatCard = ({
 
 // Componente de Loading Modernizado
 const ModernLoadingSkeleton = ({ count = 4 }) => (
-  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
     {Array.from({ length: count }, (_, index) => (
       <div
         key={index}
@@ -203,7 +203,7 @@ const PlayerStatsDisplay = ({ playerStats }) => {
     <div className="space-y-10">
       {/* Player Header */}
       <div className="text-center">
-        <div className="inline-flex items-center space-x-4 bg-white/80 backdrop-blur-xl border border-white/30 rounded-full py-4 px-8 shadow-xl">
+        <div className="inline-flex items-center space-x-4 bg-slate-800/80 border border-slate-700 rounded-full py-4 px-8 shadow-xl">
           <FaUser className="w-10 h-10 text-green-700" />
           <h2 className="text-4xl font-black text-transparent bg-gradient-to-r from-green-700 to-lime-600 bg-clip-text">
             {playerName || 'Jogador'}
@@ -212,19 +212,19 @@ const PlayerStatsDisplay = ({ playerStats }) => {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         {playerStatsCards.map((stat, index) => (
           <StatCard key={stat.title} {...stat} index={index} />
         ))}
       </div>
 
       {/* Placeholder for Match History */}
-      <div className="mt-12 bg-white/70 backdrop-blur-xl border border-white/30 rounded-3xl p-8 shadow-lg">
+      <div className="mt-12 bg-slate-800/80 border border-slate-700 rounded-3xl p-8 shadow-lg">
         <div className="flex items-center mb-6">
           <div className="p-3 bg-gradient-to-r from-neutral-500 to-neutral-600 rounded-2xl mr-4 shadow-lg">
             <FaHistory className="w-6 h-6 text-white" />
           </div>
-          <h3 className="text-2xl font-black text-neutral-700">Histórico de Partidas</h3>
+          <h3 className="text-2xl font-black text-slate-100">Histórico de Partidas</h3>
         </div>
         <p className="text-neutral-500 font-medium text-center py-8">
           (Em breve: Lista detalhada das partidas recentes do jogador aqui.)
@@ -330,7 +330,7 @@ const StatsPage = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 relative">
+    <div className="mx-auto w-full max-w-7xl relative">
       {/* Background Effects */}
       <div className="fixed inset-0 pointer-events-none z-0">
         <div className="absolute top-1/4 right-0 w-96 h-96 bg-gradient-radial from-green-200/20 to-transparent rounded-full blur-3xl" />
@@ -439,7 +439,7 @@ const StatsPage = () => {
                 <div>
                   <FaTrophy className="w-24 h-24 text-neutral-400 mx-auto mb-6" />
                 </div>
-                <h3 className="text-2xl font-black text-neutral-700 mb-4">
+                <h3 className="text-2xl font-black text-slate-100 mb-4">
                   Nenhum Torneio Selecionado
                 </h3>
                 <p className="text-neutral-500 font-medium">
@@ -495,19 +495,19 @@ const StatsPage = () => {
                 {/* Detailed Cards */}
                 <div className="space-y-6">
                   {tournamentStats?.topPlayers && tournamentStats.topPlayers.length > 0 && (
-                    <div className="bg-white/80 backdrop-blur-2xl border border-white/30 rounded-3xl p-6 shadow-lg hover:shadow-2xl transition-all duration-500">
+                    <div className="bg-slate-800/80 border border-slate-700 rounded-3xl p-6 shadow-lg">
                       <div className="flex items-center mb-4">
                         <div className="p-3 bg-gradient-to-r from-amber-500 to-amber-600 rounded-2xl mr-4 shadow-lg">
                           <FaCrown className="w-5 h-5 text-white" />
                         </div>
-                        <h3 className="text-xl font-black text-green-800">TOP 3 Jogadores</h3>
+                        <h3 className="text-xl font-black text-slate-100">TOP 3 Jogadores</h3>
                       </div>
 
                       <div className="space-y-4 mt-4">
                         {tournamentStats.topPlayers.map((player, index) => (
                           <div
                             key={index}
-                            className="flex items-center justify-between bg-slate-100/50 rounded-2xl p-4"
+                            className="flex items-center justify-between bg-slate-900/60 rounded-2xl p-4"
                           >
                             <div className="flex items-center">
                               <div
@@ -521,7 +521,7 @@ const StatsPage = () => {
                               >
                                 {index + 1}
                               </div>
-                              <span className="ml-3 font-bold text-slate-700">{player.name}</span>
+                              <span className="ml-3 font-bold text-slate-100">{player.name}</span>
                             </div>
                             <span className="font-black text-green-600">
                               {player.winRate}% ({player.wins}/{player.totalMatches})
@@ -533,24 +533,24 @@ const StatsPage = () => {
                   )}
 
                   {tournamentStats?.tournamentInfo && (
-                    <div className="bg-white/80 backdrop-blur-2xl border border-white/30 rounded-3xl p-6 shadow-lg hover:shadow-2xl transition-all duration-500">
+                    <div className="bg-slate-800/80 border border-slate-700 rounded-3xl p-6 shadow-lg">
                       <div className="flex items-center mb-4">
                         <div className="p-3 bg-gradient-to-r from-green-500 to-green-600 rounded-2xl mr-4 shadow-lg">
                           <FaTrophy className="w-5 h-5 text-white" />
                         </div>
-                        <h3 className="text-xl font-black text-green-800">Detalhes do Torneio</h3>
+                        <h3 className="text-xl font-black text-slate-100">Detalhes do Torneio</h3>
                       </div>
 
                       <div className="space-y-3 mt-4">
-                        <div className="flex justify-between p-3 bg-slate-100/50 rounded-xl">
-                          <span className="font-medium text-slate-600">Formato</span>
-                          <span className="font-bold text-green-600">
+                        <div className="flex justify-between gap-3 p-3 bg-slate-900/60 rounded-xl">
+                          <span className="font-medium text-slate-400">Formato</span>
+                          <span className="font-bold text-lime-400 text-right">
                             {formatBracketType(tournamentStats.tournamentInfo.bracketType)}
                           </span>
                         </div>
-                        <div className="flex justify-between p-3 bg-slate-100/50 rounded-xl">
-                          <span className="font-medium text-slate-600">Data de Início</span>
-                          <span className="font-bold text-green-600">
+                        <div className="flex justify-between gap-3 p-3 bg-slate-900/60 rounded-xl">
+                          <span className="font-medium text-slate-400">Data de Início</span>
+                          <span className="font-bold text-lime-400 text-right">
                             {tournamentStats.tournamentInfo.date
                               ? new Date(tournamentStats.tournamentInfo.date).toLocaleDateString(
                                   'pt-BR',
@@ -575,7 +575,7 @@ const StatsPage = () => {
                 <div>
                   <FaUsers className="w-24 h-24 text-neutral-400 mx-auto mb-6" />
                 </div>
-                <h3 className="text-2xl font-black text-neutral-700 mb-4">Selecione um Jogador</h3>
+                <h3 className="text-2xl font-black text-slate-100 mb-4">Selecione um Jogador</h3>
                 <p className="text-neutral-500 font-medium">
                   Escolha um jogador para ver suas estatísticas detalhadas.
                 </p>

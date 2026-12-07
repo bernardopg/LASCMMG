@@ -44,7 +44,7 @@ const AdminSchedulePage = () => {
   const inactiveTabClasses = 'text-slate-300 hover:bg-slate-600/50';
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader title="Gerenciar Agendamento" icon={FaCalendarAlt} iconColor="text-lime-400" />
 
       <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">

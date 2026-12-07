@@ -202,7 +202,7 @@ const PlayerList = () => {
   const currentPlayers = filteredPlayers.slice(startIndex, endIndex);
 
   return (
-    <div className="container mx-auto px-4 py-8 relative">
+    <div className="mx-auto w-full max-w-7xl relative">
       {/* Header Section */}
       <section className="relative z-10 mb-12">
         <div className="text-center mb-16">
@@ -228,11 +228,11 @@ const PlayerList = () => {
         <PlayerStats players={players} />
 
         {/* Controls Section */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 mb-10 p-6 bg-green-900/30 backdrop-blur-lg border border-green-700/40 rounded-3xl shadow-2xl">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-10 p-4 sm:p-6 bg-green-900/30 backdrop-blur-lg border border-green-700/40 rounded-3xl shadow-2xl">
           {/* Search and Filters */}
-          <div className="flex flex-col sm:flex-row gap-4 flex-1">
+          <div className="flex flex-col md:flex-row gap-4 flex-1 min-w-0">
             {/* Search Input */}
-            <div className="relative flex-1 min-w-[200px]">
+            <div className="relative flex-1 min-w-0">
               <input
                 type="text"
                 placeholder="Buscar jogadores..."
@@ -269,7 +269,7 @@ const PlayerList = () => {
             </div>
 
             {/* Sort Dropdown */}
-            <div className="relative min-w-[220px]">
+            <div className="relative md:w-56">
               <select
                 value={`${sortBy}-${sortOrder}`}
                 onChange={(e) => {
@@ -306,7 +306,7 @@ const PlayerList = () => {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex gap-4 items-center justify-center lg:justify-end">
+          <div className="flex flex-wrap gap-3 items-center">
             <button
               onClick={handleRefresh}
               disabled={refreshing}
@@ -318,14 +318,13 @@ const PlayerList = () => {
             </button>
 
             {hasPermission('admin') && (
-              <Link to="/admin/players/new">
-                <button
-                  className="flex items-center gap-2 px-5 py-3.5 bg-gradient-to-br from-amber-500 to-amber-600 text-white
+              <Link
+                to="/admin/players/new"
+                className="flex items-center gap-2 px-5 py-3.5 bg-gradient-to-br from-amber-500 to-amber-600 text-white
                          rounded-xl shadow-lg hover:from-amber-400 hover:to-amber-500 transition-all duration-300"
-                >
-                  <FaUserPlus className="w-4 h-4" />
-                  <span className="font-semibold">Novo Jogador</span>
-                </button>
+              >
+                <FaUserPlus className="w-4 h-4" />
+                <span className="font-semibold">Novo Jogador</span>
               </Link>
             )}
           </div>
@@ -383,7 +382,7 @@ const PlayerList = () => {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-12">
                   {currentPlayers.map((player) => (
                     <PlayerCard
                       key={player.id}

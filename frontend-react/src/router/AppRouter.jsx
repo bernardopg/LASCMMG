@@ -112,12 +112,12 @@ const AppLayout = React.memo(({ children, layoutProps }) => {
     <ErrorBoundary>
       <div className="min-h-screen bg-slate-900 flex flex-col">
         <Header
-          toggleSidebarCollapse={layoutProps?.toggleSidebarCollapse}
-          toggleMobileSidebar={layoutProps?.toggleMobileSidebar}
           isMobile={layoutProps?.isMobile}
+          isMobileSidebarOpen={layoutProps?.isMobileSidebarOpen}
+          toggleMobileSidebar={layoutProps?.toggleMobileSidebar}
         />
 
-        <div className="flex flex-1 pt-16">
+        <div className="flex flex-1 min-w-0">
           <Sidebar
             isCollapsed={layoutProps?.isSidebarCollapsed}
             isMobileOpen={layoutProps?.isMobileSidebarOpen}
@@ -126,32 +126,21 @@ const AppLayout = React.memo(({ children, layoutProps }) => {
             toggleSidebarCollapse={layoutProps?.toggleSidebarCollapse}
           />
 
-          <main
-            id="main-content"
-            className={`flex-1 p-4 sm:p-6 lg:p-8 transition-all duration-300 ${
-              !layoutProps?.isMobile && layoutProps?.isSidebarCollapsed
-                ? 'md:ml-16'
-                : !layoutProps?.isMobile
-                  ? 'md:ml-64'
-                  : ''
-            }`}
-            role="main"
-          >
-            <Suspense fallback={<PageLoader />}>{children}</Suspense>
-          </main>
+          <div className="flex flex-col flex-1 min-w-0">
+            <main id="main-content" className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8" role="main">
+              <Suspense fallback={<PageLoader />}>{children}</Suspense>
+            </main>
+            <Footer />
+          </div>
         </div>
 
-        <div
-          className={`transition-all duration-300 ${
-            !layoutProps?.isMobile && layoutProps?.isSidebarCollapsed
-              ? 'md:ml-16'
-              : !layoutProps?.isMobile
-                ? 'md:ml-64'
-                : ''
-          }`}
-        >
-          <Footer />
-        </div>
+        {layoutProps?.isMobile && layoutProps?.isMobileSidebarOpen && (
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-overlay"
+            onClick={layoutProps?.closeMobileSidebar}
+            aria-hidden="true"
+          />
+        )}
       </div>
     </ErrorBoundary>
   );
@@ -345,16 +334,7 @@ const AppRouter = ({
           />
 
           {/* Settings */}
-          <Route
-            path="/settings"
-            element={
-              <ProtectedRoute>
-                <AppLayout layoutProps={layoutProps}>
-                  <SettingsPage />
-                </AppLayout>
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/settings" element={<Navigate to="/admin/settings" replace />} />
 
           {/* ===== ADMIN ROUTES ===== */}
           <Route

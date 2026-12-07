@@ -53,7 +53,7 @@ const CreateTournamentPage = () => {
   const cardBaseClasses = 'bg-slate-800 p-6 sm:p-8 rounded-xl shadow-2xl border border-slate-700';
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <div className="max-w-3xl mx-auto">
         <PageHeader title="Criar Novo Torneio" icon={FaPlusCircle} iconColor="text-lime-400" />
         <div className={cardBaseClasses}>

@@ -44,7 +44,7 @@ const NotificationBell = () => {
       {isOpen && (
         <div
           ref={dropdownRef}
-          className="absolute right-0 mt-2 w-80 bg-green-900/80 backdrop-blur-lg border border-green-700/60 rounded-xl shadow-2xl overflow-hidden z-dropdown max-h-[70vh] flex flex-col"
+          className="fixed left-4 right-4 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 bg-slate-900 border border-green-700/60 rounded-xl shadow-2xl overflow-hidden z-dropdown max-h-[70vh] flex flex-col"
           role="menu"
         >
           <div className="py-2.5 px-4 bg-green-800/50 flex justify-between items-center border-b border-green-700/50 sticky top-0 z-10">

@@ -6,7 +6,7 @@ const AdminPlaceholderPage = () => {
   const capitalizedPageName = pageName.charAt(0).toUpperCase() + pageName.slice(1);
 
   return (
-    <div className="container mx-auto px-4 py-8 text-center">
+    <div className="mx-auto w-full max-w-7xl text-center">
       <h1 className="text-3xl font-bold text-gray-100 mb-4">
         {capitalizedPageName || 'Página Administrativa'}
       </h1>

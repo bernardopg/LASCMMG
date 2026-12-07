@@ -46,7 +46,7 @@ const ScoreList = () => {
   const currentScores = scores;
 
   return (
-    <div className="container mx-auto px-4 py-8 relative">
+    <div className="mx-auto w-full max-w-7xl relative">
       <div className="fixed inset-0 pointer-events-none z-0"></div>
       <section className="relative z-10 mb-12">
         <div className="text-center mb-12">
@@ -90,7 +90,7 @@ const ScoreList = () => {
           </div>
         )}
         {!loading && currentScores.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 mb-12">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 sm:gap-8 mb-12">
             {currentScores.map((score, index) => (
               <ScoreCard
                 key={score.id || `${score.player1_name}-${score.player2_name}-${index}`}

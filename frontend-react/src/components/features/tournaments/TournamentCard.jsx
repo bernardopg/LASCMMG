@@ -8,6 +8,7 @@ import {
   FaTrash,
   FaUsers,
 } from 'react-icons/fa';
+import { formatBracketType } from '../../../utils/tournamentLabels';
 
 const TournamentCard = ({ tournament, onView, onEdit, onDelete, isAdmin }) => {
   const getStatusColor = (status) => {
@@ -116,7 +117,7 @@ const TournamentCard = ({ tournament, onView, onEdit, onDelete, isAdmin }) => {
         </div>
 
         {/* Tournament Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div className="grid grid-cols-2 gap-3 mb-5">
           {[
             {
               label: 'Participantes',
@@ -127,7 +128,7 @@ const TournamentCard = ({ tournament, onView, onEdit, onDelete, isAdmin }) => {
             },
             {
               label: 'Formato',
-              value: tournament.bracket_type?.replace('-', ' ').toUpperCase() || 'ELIMINATÓRIA',
+              value: formatBracketType(tournament.bracket_type, 'Eliminatória'),
               icon: FaSitemap,
               iconBg: 'from-lime-500 to-lime-600',
               textColor: 'text-lime-300',
@@ -136,7 +137,7 @@ const TournamentCard = ({ tournament, onView, onEdit, onDelete, isAdmin }) => {
               label: 'Taxa',
               value:
                 tournament.entry_fee !== null && tournament.entry_fee !== undefined
-                  ? `R$ ${tournament.entry_fee.toFixed(2)}`
+                  ? `R$ ${Number(tournament.entry_fee).toFixed(2)}`
                   : 'GRÁTIS',
               icon: FaGem,
               iconBg: 'from-amber-500 to-amber-600',

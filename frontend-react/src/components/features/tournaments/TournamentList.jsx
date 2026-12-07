@@ -126,7 +126,7 @@ const TournamentList = () => {
   );
 
   return (
-    <div className="container mx-auto px-4 py-8 relative">
+    <div className="mx-auto w-full max-w-7xl relative">
       {/* Header Section */}
       <section className="relative z-10 mb-12">
         <div className="text-center mb-16">

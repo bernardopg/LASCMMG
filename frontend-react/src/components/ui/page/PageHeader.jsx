@@ -1,118 +1,51 @@
 import PropTypes from 'prop-types';
-import { PageHeaderBadge } from './';
-import { StatCard } from './';
+import { PageHeaderBadge, StatCard } from './';
 
 /**
- * Componente reutilizável para cabeçalhos de página
+ * Cabeçalho de página: ícone, título, subtítulo e ações, alinhado à esquerda.
+ * As ações quebram para baixo do título em telas estreitas.
  */
 const PageHeader = ({
   title,
   subtitle,
   description,
   badge,
-  titleGradient = 'from-amber-500 via-amber-600 to-amber-500',
+  icon: Icon,
+  iconColor = 'text-lime-400',
   actions,
   stats,
+  smallMargin = false,
 }) => {
   return (
-    <section className="relative z-10 mb-12">
-      {/* Background Effects - Manter se forem estáticos ou CSS puro, remover se forem JS/Framer */}
-      {/* A animação abaixo é do framer-motion, será removida ou simplificada para CSS se possível */}
-      {/* <div className="fixed inset-0 pointer-events-none z-0">
-        <motion.div
-          animate={{
-            x: [0, 100, 0],
-            y: [0, -50, 0],
-            scale: [1, 1.1, 1],
-          }}
-          transition={{
-            duration: 20,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-          className={`absolute top-1/4 right-0 w-96 h-96 bg-gradient-radial ${backgroundGradient} rounded-full blur-3xl`}
-        />
-      </div> */}
-      {/* Efeito de background estático ou via CSS pode ser considerado aqui se necessário */}
-
-      <div className="text-center mb-12">
-        <PageHeaderBadge badge={badge} />
-
-        {/* <motion.h1 // Remover motion
-          initial={{ opacity: 0, y: 50 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 1 }}
-          className="text-5xl md:text-6xl font-black mb-6 leading-tight"
-        > */}
-        <h1 className="text-5xl md:text-6xl font-black mb-6 leading-tight">
-          {' '}
-          {/* Substituir por h1 normal */}
-          {subtitle && <span className="block text-green-800">{subtitle}</span>}
-          <span className={`block bg-gradient-to-r ${titleGradient} bg-clip-text text-transparent`}>
-            {title}
-          </span>
-        </h1>
-        {/* </motion.h1> */}
-
-        {/* <motion.div // Remover motion
-          initial={{ width: 0 }}
-          animate={{ width: '40%' }}
-          transition={{ delay: 1, duration: 1.2, ease: 'circOut' }}
-          className="h-1 bg-gradient-to-r from-transparent via-amber-500 to-transparent mx-auto mb-8 rounded-full"
-        /> */}
-        <div className="h-1 bg-gradient-to-r from-transparent via-amber-500 to-transparent mx-auto mb-8 rounded-full w-[40%]">
-          {' '}
-          {/* Substituir por div normal e aplicar width diretamente */}
+    <section className={`min-w-0 ${smallMargin ? 'mb-0' : 'mb-8'}`}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3 min-w-0">
+          {Icon && (
+            <div className="shrink-0 mt-0.5 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center">
+              <Icon className={`w-5 h-5 ${iconColor}`} aria-hidden="true" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <PageHeaderBadge badge={badge} />
+            <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight break-words">
+              {title}
+            </h1>
+            {subtitle && <p className="mt-1 text-sm sm:text-base text-amber-400">{subtitle}</p>}
+            {description && (
+              <p className="mt-2 text-sm sm:text-base text-slate-400 max-w-3xl">{description}</p>
+            )}
+          </div>
         </div>
 
-        {description && (
-          // <motion.p // Remover motion
-          //   initial={{ opacity: 0, y: 20 }}
-          //   animate={{ opacity: 1, y: 0 }}
-          //   transition={{ delay: 0.6, duration: 0.8 }}
-          //   className="text-xl text-neutral-600 mb-8 max-w-3xl mx-auto leading-relaxed"
-          // >
-          <p className="text-xl text-neutral-600 mb-8 max-w-3xl mx-auto leading-relaxed">
-            {' '}
-            {/* Substituir por p normal */}
-            {description}
-          </p>
-          // </motion.p>
-        )}
+        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
       </div>
 
-      {/* Stats Cards */}
       {stats && stats.length > 0 && (
-        // <motion.div // Remover motion
-        //   initial={{ opacity: 0, y: 30 }}
-        //   animate={{ opacity: 1, y: 0 }}
-        //   transition={{ delay: 0.8, duration: 0.8, staggerChildren: 0.1 }}
-        //   className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
-        // >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {' '}
-          {/* Substituir por div normal */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mt-6">
           {stats.map((stat, index) => (
             <StatCard key={stat.label} stat={stat} index={index} />
           ))}
         </div>
-        // </motion.div>
-      )}
-
-      {/* Actions */}
-      {actions && (
-        // <motion.div // Remover motion
-        //   initial={{ opacity: 0, y: 20 }}
-        //   animate={{ opacity: 1, y: 0 }}
-        //   transition={{ delay: 1, duration: 0.6 }}
-        //   className="flex justify-center"
-        // >
-        <div className="flex justify-center">
-          {' '}
-          {/* Substituir por div normal */}
-          {actions}
-        </div>
-        // </motion.div>
       )}
     </section>
   );
@@ -126,9 +59,10 @@ PageHeader.propTypes = {
     text: PropTypes.string.isRequired,
     icon: PropTypes.elementType,
   }),
-  backgroundGradient: PropTypes.string,
-  titleGradient: PropTypes.string,
+  icon: PropTypes.elementType,
+  iconColor: PropTypes.string,
   actions: PropTypes.node,
+  smallMargin: PropTypes.bool,
   stats: PropTypes.arrayOf(
     PropTypes.shape({
       label: PropTypes.string.isRequired,

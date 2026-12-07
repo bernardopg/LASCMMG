@@ -57,5 +57,6 @@
       "glob": "^15.0.2"
     }
   },
-  "type": "module"
+  "type": "module",
+  "packageManager": "npm@12.2.3"
 }

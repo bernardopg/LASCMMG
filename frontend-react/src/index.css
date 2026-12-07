@@ -1,6 +1,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap');
-@import "./styles/theme.css";
-@import "tailwindcss";
+@import './styles/theme.css';
+@import 'tailwindcss';
+
+/* O app só tem tema escuro: `dark:` segue a classe `.dark` do <html>, não a
+   preferência do sistema (senão cards ficam brancos em aparelhos no tema claro). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ================================
    ESTILOS BASE SIMPLIFICADOS
@@ -26,7 +30,12 @@
     overflow-x: hidden;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     @apply font-bold text-neutral-100;
     letter-spacing: -0.025em;
   }
@@ -86,11 +95,14 @@
     color: #052e16;
   }
 
-  input, textarea, select {
+  input,
+  textarea,
+  select {
     accent-color: #84cc16;
   }
 
-  ul, ol {
+  ul,
+  ol {
     @apply space-y-2;
     padding-inline-start: 1.5rem;
   }
@@ -326,15 +338,33 @@
   }
 
   /* Z-index utilities */
-  .z-dropdown { z-index: 1000; }
-  .z-sticky { z-index: 1020; }
-  .z-fixed { z-index: 1030; }
-  .z-header { z-index: 1040; }
-  .z-sidebar { z-index: 1050; }
-  .z-overlay { z-index: 1060; }
-  .z-modal { z-index: 1070; }
-  .z-popover { z-index: 1080; }
-  .z-tooltip { z-index: 1090; }
+  .z-dropdown {
+    z-index: 1000;
+  }
+  .z-sticky {
+    z-index: 1020;
+  }
+  .z-fixed {
+    z-index: 1030;
+  }
+  .z-header {
+    z-index: 1040;
+  }
+  .z-sidebar {
+    z-index: 1050;
+  }
+  .z-overlay {
+    z-index: 1060;
+  }
+  .z-modal {
+    z-index: 1070;
+  }
+  .z-popover {
+    z-index: 1080;
+  }
+  .z-tooltip {
+    z-index: 1090;
+  }
 }
 
 /* ================================
@@ -346,7 +376,9 @@
     border-radius: 1rem;
   }
 
-  .card-header, .card-body, .card-footer {
+  .card-header,
+  .card-body,
+  .card-footer {
     @apply px-4 py-4;
   }
 
