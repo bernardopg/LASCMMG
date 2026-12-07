@@ -430,7 +430,7 @@ const honeypotConfigSchema = {
     threshold: Joi.number().integer().min(1).max(100).optional(),
     block_duration_hours: Joi.number().integer().min(1).max(720).optional(),
     whitelist_ips: Joi.array()
-      .items(Joi.string().ip({ version: ['ipv4'] }))
+      .items(Joi.string().ip({ version: ['ipv4', 'ipv6'] }))
       .optional(),
   })
     .min(1)

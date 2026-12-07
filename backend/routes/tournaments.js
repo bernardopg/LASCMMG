@@ -1,6 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const Joi = require('joi');
+const rateLimit = require('express-rate-limit');
 const { authMiddleware } = require('../lib/middleware/authMiddleware');
 const { roleMiddleware } = require('../lib/middleware/roleMiddleware');
 const tournamentModel = require('../lib/models/tournamentModel');
@@ -15,6 +16,7 @@ const {
   calculatePlayerStatsDb,
 } = require('../lib/services/statsService'); // Import stats functions
 const bracketUtils = require('../lib/utils/bracketUtils'); // Moved import to top
+const matchResultService = require('../lib/services/matchResultService');
 const {
   validateRequest,
   tournamentIdParamSchema, // Keep for other potential uses
@@ -33,6 +35,15 @@ const {
 } = require('../lib/utils/validationUtils');
 
 const router = express.Router();
+
+// Limite próprio para escritas administrativas, além do limite global da API.
+const adminWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Muitas alterações em pouco tempo. Tente novamente depois.' },
+});
 
 // Rotas que alteram torneios exigem papel de administrador.
 const requireAdmin = roleMiddleware('admin');
@@ -1220,6 +1231,59 @@ router.patch(
   }
 );
 
+// PATCH /api/tournaments/:tournamentId/{date,num_players_expected,bracket_type} (admin only)
+// Mesmo contrato das rotas acima: corpo `{ campo: valor }`.
+['date', 'num_players_expected', 'bracket_type'].forEach((field) => {
+  router.patch(
+    `/:tournamentId/${field}`,
+    adminWriteLimiter,
+    authMiddleware,
+    requireAdmin,
+    detectSuspiciousIds,
+    validateRequest({
+      ...tournamentIdParamSchema,
+      body: singleFieldBody(field),
+    }),
+    async (req, res) => {
+      const { tournamentId } = req.params;
+      try {
+        const current = await tournamentModel.getTournamentById(tournamentId);
+        if (!current)
+          return res.status(404).json({ success: false, message: 'Torneio não encontrado.' });
+
+        // O chaveamento gerado depende do formato: só muda antes de o torneio começar.
+        if (
+          field === 'bracket_type' &&
+          current.status !== 'Pendente' &&
+          req.body.bracket_type !== current.bracket_type
+        ) {
+          return res.status(409).json({
+            success: false,
+            message: 'O tipo de chaveamento só pode ser alterado enquanto o torneio está pendente.',
+          });
+        }
+
+        const value =
+          req.body[field] instanceof Date ? req.body[field].toISOString() : req.body[field];
+        const updatedTournament = await tournamentModel.updateTournament(tournamentId, {
+          [field]: value,
+        });
+        logger.info(
+          { component: 'TournamentsRoute', tournamentId, field, requestId: req.id },
+          'Campo do torneio atualizado.'
+        );
+        res.json({ success: true, message: 'Torneio atualizado!', tournament: updatedTournament });
+      } catch (error) {
+        logger.error(
+          { component: 'TournamentsRoute', err: error, tournamentId, field, requestId: req.id },
+          'Erro ao atualizar campo do torneio.'
+        );
+        res.status(500).json({ success: false, message: 'Erro ao atualizar torneio.' });
+      }
+    }
+  );
+});
+
 // PATCH /api/tournaments/:tournamentId/matches/:matchId/schedule - Update match schedule (admin only)
 router.patch(
   '/:tournamentId/matches/:matchId/schedule',
@@ -1283,7 +1347,6 @@ router.patch(
       let state = tournament.state_json ? JSON.parse(tournament.state_json) : { matches: {} };
       const match = getOwnMatch(state, routeMatchId);
       if (match) {
-        match.score = [player1Score, player2Score];
         let winnerPlayerIndex = null;
         if (winnerId !== null && winnerId !== undefined) {
           const matchPlayers = match.players;
@@ -1292,8 +1355,33 @@ router.patch(
           else if (matchPlayers && matchPlayers[1] && matchPlayers[1].db_id === winnerId)
             winnerPlayerIndex = 1;
         }
-        match.winner = winnerPlayerIndex;
+
+        // Grava placar/vencedor no chaveamento e avança o vencedor de fase.
+        const result = matchResultService.applyMatchResult(state, routeMatchId, {
+          player1Score,
+          player2Score,
+          winnerIndex: winnerPlayerIndex,
+        });
         await tournamentModel.updateTournamentState(tournamentId, JSON.stringify(state));
+        await matchResultService.syncMatchPlayers(tournamentId, state);
+
+        // Mantém o histórico de placares: cria ou atualiza o registro da partida.
+        const matchRow = await matchModel.getMatchByNumber(tournamentId, routeMatchId);
+        if (matchRow && Number.isInteger(player1Score) && Number.isInteger(player2Score)) {
+          const scoreFields = {
+            match_id: matchRow.id,
+            player1_score: player1Score,
+            player2_score: player2Score,
+            winner_id:
+              result.winnerIndex === null
+                ? null
+                : (match.players[result.winnerIndex]?.db_id ?? null),
+          };
+          const [existingScore] = await scoreModel.getScoresByMatchId(matchRow.id);
+          if (existingScore) await scoreModel.updateScore(existingScore.id, scoreFields);
+          else await scoreModel.addScore(scoreFields);
+        }
+
         logger.info(
           'TournamentsRoute',
           `Vencedor/placar da partida ${routeMatchId} do torneio ${tournamentId} atualizado.`,

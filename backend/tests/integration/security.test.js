@@ -89,6 +89,14 @@ describe('Segurança da API', () => {
       expect(response.status).toBe(401);
     });
 
+    it('responde 401, e não erro interno, para administrador inexistente', async () => {
+      const response = await client
+        .post('/api/auth/login')
+        .send({ username: 'ninguem@example.com', password: 'Qualquer#12345' });
+      expect(response.status).toBe(401);
+      expect(response.body.errorCode).toBe('INVALID_CREDENTIALS');
+    });
+
     it('exige token nas rotas protegidas', async () => {
       const response = await client.get('/api/me');
       expect(response.status).toBe(401);

@@ -391,7 +391,60 @@ async function countMatches() {
   }
 }
 
+/**
+ * Lista partidas sem data marcada de torneios ativos, com os nomes dos
+ * jogadores e do torneio. Partidas que já têm placar ficam de fora.
+ * @param {{ tournamentId?: string, limit?: number }} [options]
+ * @returns {Promise<Array<object>>}
+ */
+async function getUnscheduledMatches({ tournamentId, limit = 200 } = {}) {
+  const params = [];
+  let sql = `
+    SELECT m.id, m.tournament_id, m.match_number, m.round, m.bracket,
+           m.player1_id, m.player2_id,
+           t.name AS tournament_name,
+           p1.name AS player1_name, p2.name AS player2_name
+    FROM matches m
+    JOIN tournaments t ON t.id = m.tournament_id
+    LEFT JOIN players p1 ON p1.id = m.player1_id
+    LEFT JOIN players p2 ON p2.id = m.player2_id
+    WHERE (m.scheduled_at IS NULL OR m.scheduled_at = '')
+      AND (t.is_deleted = 0 OR t.is_deleted IS NULL)
+      AND NOT EXISTS (
+        SELECT 1 FROM scores s
+        WHERE s.match_id = m.id AND (s.is_deleted = 0 OR s.is_deleted IS NULL)
+      )
+  `;
+  if (tournamentId) {
+    sql += ' AND m.tournament_id = ?';
+    params.push(tournamentId);
+  }
+  sql += ' ORDER BY t.date ASC, m.match_number ASC LIMIT ?';
+  params.push(Math.min(Math.max(parseInt(limit, 10) || 200, 1), 500));
+
+  try {
+    return await queryAsync(sql, params);
+  } catch (err) {
+    logger.error({ component: 'MatchModel', err }, 'Erro ao buscar partidas não agendadas.');
+    throw err;
+  }
+}
+
+/**
+ * Busca a partida de um torneio pelo número dela no chaveamento.
+ */
+async function getMatchByNumber(tournamentId, matchNumber) {
+  const number = parseInt(matchNumber, 10);
+  if (!tournamentId || !Number.isInteger(number)) return null;
+  return getOneAsync('SELECT * FROM matches WHERE tournament_id = ? AND match_number = ?', [
+    tournamentId,
+    number,
+  ]);
+}
+
 module.exports = {
+  getUnscheduledMatches,
+  getMatchByNumber,
   getMatchById,
   getMatchesByTournamentId,
   createMatch,

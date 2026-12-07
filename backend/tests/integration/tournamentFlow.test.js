@@ -54,20 +54,48 @@ describe('Fluxo de torneio', () => {
     expect(rows.map((row) => row.match_number)).toEqual([1, 2, 3]);
   });
 
-  it('registra placar por usuário autenticado e atualiza o chaveamento', async () => {
+  it('lista partidas não agendadas para o admin', async () => {
+    const denied = await client.get('/api/admin/matches/unscheduled', userToken);
+    expect(denied.status).toBe(403);
+
+    const response = await client.get(
+      `/api/admin/matches/unscheduled?tournamentId=${tournamentId}`,
+      adminToken
+    );
+    expect(response.status).toBe(200);
+    expect(response.body.matches).toHaveLength(3);
+    expect(response.body.matches[0]).toMatchObject({
+      tournament_name: 'Copa Fluxo',
+      match_number: 1,
+    });
+    expect(response.body.matches[0].player1_name).toEqual(expect.any(String));
+  });
+
+  it('registra placar como admin, recusa usuário comum e atualiza o chaveamento', async () => {
     const match = database.db
       .prepare('SELECT id, player1_id FROM matches WHERE tournament_id = ? AND match_number = 2')
       .get(tournamentId);
 
-    const saved = await client.post('/api/scores', userToken).send({
+    const payload = {
       tournamentId,
       matchId: match.id,
       player1Score: 3,
       player2Score: 0,
       winnerId: match.player1_id,
       stateMatchKey: '2',
-    });
+    };
+
+    const denied = await client.post('/api/scores', userToken).send(payload);
+    expect(denied.status).toBe(403);
+
+    const saved = await client.post('/api/scores', adminToken).send(payload);
     expect(saved.status).toBe(201);
+
+    const pending = await client.get(
+      `/api/admin/matches/unscheduled?tournamentId=${tournamentId}`,
+      adminToken
+    );
+    expect(pending.body.matches.map((m) => m.match_number)).toEqual([1, 3]);
 
     const updated = (await client.get(`/api/tournaments/${tournamentId}/state`)).body;
     expect(updated.matches['2'].score).toEqual([3, 0]);
@@ -84,6 +112,32 @@ describe('Fluxo de torneio', () => {
     expect(winner.status).toBe(200);
     expect(winner.body.newState.matches['1'].winner).toBe(0);
 
+    // Os dois vencedores das semifinais chegam à final.
+    const semi1Winner = state.matches['1'].players[0];
+    const semi2Winner = state.matches['2'].players[0];
+    const finalists = winner.body.newState.matches['3'].players.map((p) => p.db_id).sort();
+    expect(finalists).toEqual([semi1Winner.db_id, semi2Winner.db_id].sort());
+
+    // Corrigir o resultado troca o finalista, sem deixar o vencedor antigo na final.
+    const corrected = await client
+      .patch(`/api/tournaments/${tournamentId}/matches/1/winner`, adminToken)
+      .send({ winnerId: state.matches['1'].players[1].db_id, player1Score: 1, player2Score: 2 });
+    const correctedFinalists = corrected.body.newState.matches['3'].players.map((p) => p.db_id);
+    expect(correctedFinalists).toContain(state.matches['1'].players[1].db_id);
+    expect(correctedFinalists).not.toContain(semi1Winner.db_id);
+
+    // O placar entra no histórico uma única vez por partida e a final ganha os jogadores no banco.
+    const scores = await client.get(`/api/tournaments/${tournamentId}/scores`);
+    expect(scores.body.totalScores).toBe(2);
+    const finalRow = database.db
+      .prepare(
+        'SELECT player1_id, player2_id FROM matches WHERE tournament_id = ? AND match_number = 3'
+      )
+      .get(tournamentId);
+    expect([finalRow.player1_id, finalRow.player2_id].sort()).toEqual(
+      [...correctedFinalists].sort()
+    );
+
     const missing = await client
       .patch(`/api/tournaments/${tournamentId}/matches/999/winner`, adminToken)
       .send({ winnerId: null, player1Score: 0, player2Score: 0 });
@@ -97,6 +151,23 @@ describe('Fluxo de torneio', () => {
     expect(description.status).toBe(200);
     expect(description.body.tournament.description).toBe('Nova descrição');
 
+    const date = await client
+      .patch(`/api/tournaments/${tournamentId}/date`, adminToken)
+      .send({ date: '2030-04-02' });
+    expect(date.status).toBe(200);
+    expect(date.body.tournament.date).toContain('2030-04-02');
+
+    const expected = await client
+      .patch(`/api/tournaments/${tournamentId}/num_players_expected`, adminToken)
+      .send({ num_players_expected: 8 });
+    expect(expected.body.tournament.num_players_expected).toBe(8);
+
+    // O formato não muda depois que o chaveamento foi gerado.
+    const format = await client
+      .patch(`/api/tournaments/${tournamentId}/bracket_type`, adminToken)
+      .send({ bracket_type: 'double-elimination' });
+    expect(format.status).toBe(409);
+
     const invalid = await client
       .patch(`/api/tournaments/${tournamentId}/status`, adminToken)
       .send({ status: 'Inexistente' });
@@ -107,6 +178,11 @@ describe('Fluxo de torneio', () => {
     const stats = await client.get(`/api/tournaments/${tournamentId}/stats`, userToken);
     expect(stats.status).toBe(200);
     expect(stats.body.stats.tournamentInfo.totalMatches).toBe(3);
+    expect(stats.body.stats.topPlayers[0]).toMatchObject({
+      wins: 1,
+      totalMatches: 1,
+      winRate: 100,
+    });
 
     const admin = await client.get('/api/admin/stats', adminToken);
     expect(admin.status).toBe(200);

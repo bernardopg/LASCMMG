@@ -3,6 +3,18 @@ const pinoHttp = require('pino-http');
 const { NODE_ENV, DB_CONFIG } = require('../config/config');
 
 const isProduction = NODE_ENV === 'production';
+
+/**
+ * Remove quebras de linha e caracteres de controle de textos de log.
+ * As mensagens interpolam valores vindos das requisições (nomes, IDs); sem
+ * isso, um valor com quebra de linha poderia forjar linhas de log inteiras
+ * na saída legível (pino-pretty). Campos de objeto já são escapados pelo JSON.
+ */
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f\u2028\u2029]+/g;
+function stripControlChars(value) {
+  return typeof value === 'string' ? value.replace(CONTROL_CHARS, ' ') : value;
+}
 const defaultLogLevel = isProduction ? 'info' : 'debug';
 
 // Opções de transporte para desenvolvimento (console) e produção (arquivo)
@@ -70,9 +82,9 @@ const logger = pino(
         ) {
           const [component, message, extra] = args;
           const fields = extra && typeof extra === 'object' ? extra : {};
-          return method.call(this, { component, ...fields }, message);
+          return method.call(this, { component, ...fields }, stripControlChars(message));
         }
-        return method.apply(this, args);
+        return method.apply(this, args.map(stripControlChars));
       },
     },
   },
@@ -146,4 +158,4 @@ const httpLogger = pinoHttp({
 //   logger.debug = logger.info.bind(logger);
 // }
 
-module.exports = { logger, httpLogger };
+module.exports = { logger, httpLogger, stripControlChars };

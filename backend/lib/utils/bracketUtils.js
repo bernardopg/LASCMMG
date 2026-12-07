@@ -337,7 +337,20 @@ function generateDoubleEliminationBracket(players, baseState) {
 }
 
 function advancePlayersInBracket(state, completedMatchId, winnerIndexOverride = null) {
-  if (!state || !state.matches || !state.matches[completedMatchId]) {
+  // A chave da partida pode vir da requisição: só propriedades próprias valem.
+  if (
+    completedMatchId === '__proto__' ||
+    completedMatchId === 'constructor' ||
+    completedMatchId === 'prototype'
+  ) {
+    return state;
+  }
+  if (
+    !state ||
+    !state.matches ||
+    !Object.hasOwn(state.matches, completedMatchId) ||
+    !state.matches[completedMatchId]
+  ) {
     logger.warn(
       {
         component: 'BracketUtils',

@@ -15,6 +15,8 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       NODE_ENV: 'test',
+      // A suíte faz centenas de requisições do mesmo IP.
+      RATE_LIMIT_MAX_REQUESTS: '100000',
       DATA_DIR: path.join(testDataDir, 'data'),
       AUDIT_DIR: path.join(testDataDir, 'audit'),
       BACKUP_DIR: path.join(testDataDir, 'backups'),

@@ -64,12 +64,15 @@ function generateAllKeys() {
 function updateEnvExample(keys) {
   const envExamplePath = path.join(__dirname, '..', 'backend', '.env.example');
 
-  if (!fs.existsSync(envExamplePath)) {
+  // Lê direto e trata a ausência do arquivo, sem checar a existência antes
+  // (o arquivo poderia mudar entre a checagem e a leitura).
+  let content;
+  try {
+    content = fs.readFileSync(envExamplePath, 'utf8');
+  } catch {
     console.log(`${colors.red}❌ Arquivo .env.example não encontrado${colors.reset}`);
     return;
   }
-
-  let content = fs.readFileSync(envExamplePath, 'utf8');
 
   // Atualizar apenas os placeholders
   content = content.replace(

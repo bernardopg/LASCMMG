@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveInside } from '../../lib/utils/pathUtils';
 import { generateToken, verifyToken } from '../../lib/middleware/csrfMiddleware';
 import { MemoryStore } from '../../lib/db/redisClient';
+import { stripControlChars } from '../../lib/logger/logger';
 
 describe('resolveInside', () => {
   const base = path.resolve('/srv/app/backups');
@@ -78,5 +79,21 @@ describe('MemoryStore (fallback do Redis)', () => {
 
     await store.multi().del('refresh:1').del('refresh:2').exec();
     expect(await store.keys('refresh:*')).toEqual([]);
+  });
+});
+
+describe('sanitização de logs', () => {
+  it('remove quebras de linha e caracteres de controle das mensagens', () => {
+    const forged = 'nome\r\n{"level":50,"msg":"linha forjada"}\u2028fim\ttab';
+    const clean = stripControlChars(forged);
+    // eslint-disable-next-line no-control-regex
+    expect(clean).not.toMatch(/[\u0000-\u001f\u007f\u2028\u2029]/);
+    expect(clean).toBe('nome {"level":50,"msg":"linha forjada"} fim tab');
+  });
+
+  it('não altera valores que não são texto', () => {
+    const fields = { a: 1 };
+    expect(stripControlChars(fields)).toBe(fields);
+    expect(stripControlChars(42)).toBe(42);
   });
 });

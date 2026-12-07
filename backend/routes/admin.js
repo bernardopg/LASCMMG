@@ -10,6 +10,7 @@ const { authMiddleware } = require('../lib/middleware/authMiddleware');
 const { roleMiddleware } = require('../lib/middleware/roleMiddleware'); // Import roleMiddleware
 const playerModel = require('../lib/models/playerModel');
 const scoreModel = require('../lib/models/scoreModel');
+const matchModel = require('../lib/models/matchModel');
 const tournamentModel = require('../lib/models/tournamentModel');
 const { logger } = require('../lib/logger/logger');
 const {
@@ -787,6 +788,25 @@ router.post('/import/tournaments', upload.single('file'), async (req, res) => {
     res.status(500).json({ success: false, message: 'Erro ao importar torneios.' });
   } finally {
     removeUploadedFile(req.file);
+  }
+});
+
+// == ADMIN MATCH SCHEDULING ==
+router.get('/matches/unscheduled', async (req, res) => {
+  try {
+    const tournamentId =
+      typeof req.query.tournamentId === 'string' ? req.query.tournamentId : undefined;
+    const matches = await matchModel.getUnscheduledMatches({
+      tournamentId,
+      limit: req.query.limit,
+    });
+    res.json({ success: true, matches });
+  } catch (error) {
+    logger.error(
+      { component: 'AdminMatchesRoute', err: error, requestId: req.id },
+      'Erro ao listar partidas não agendadas.'
+    );
+    res.status(500).json({ success: false, message: 'Erro ao listar partidas não agendadas.' });
   }
 });
 
