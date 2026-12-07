@@ -36,10 +36,9 @@ Este documento apresenta o mapa completo do sistema LASCMMG (Liga Acadêmica de 
 - **✏️ Editar Jogador** - Modificação de dados de jogadores
 - **👤 Gerenciar Usuários** - Controle de usuários do sistema
 - **🔒 Segurança** - Configurações de segurança
-- **📋 Relatórios** - Geração e visualização de relatórios
-- **📜 Log de Atividades** - Auditoria de ações do sistema
-- **📅 Programação** - Agendamento de eventos
-- **⚽ Programar Partidas** - Organização de confrontos
+- **📋 Relatórios** - Andamento de cada torneio (partidas jogadas, campeão) e ranking de jogadores, com exportação CSV
+- **📜 Log de Atividades** - Alterações feitas por administradores e acessos ao painel (`/admin/activity-log`)
+- **📅 Agenda** - Dia e hora das partidas prontas para jogar (`/admin/match-schedule`; `/admin/schedule` redireciona)
 - **🗑️ Lixeira** - Gerenciamento de dados excluídos
 - **⚙️ Configurações** - Configurações gerais do sistema
 
@@ -88,6 +87,8 @@ Este documento apresenta o mapa completo do sistema LASCMMG (Liga Acadêmica de 
 - Controle de sistema
 - Gerenciamento avançado
 - Operações em lote
+- `GET /activity-log`: log de atividades paginado (`page`, `pageSize` até 100, `action`). Toda alteração feita por um admin com sucesso é registrada pelo middleware `lib/middleware/activityAudit.js`
+- `POST /import/players`: aceita só `.csv` e `.json`; outros formatos recebem 400
 
 #### `/api/admin/backup`
 
@@ -98,6 +99,7 @@ Este documento apresenta o mapa completo do sistema LASCMMG (Liga Acadêmica de 
 
 #### `/api/system`
 
+- `GET /summary` (público): número de torneios, jogadores, partidas jogadas e partidas a jogar
 - Configurações de segurança
 - Monitoramento do sistema
 - Health checks

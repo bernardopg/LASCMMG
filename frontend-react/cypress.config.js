@@ -2,9 +2,9 @@ import { defineConfig } from 'cypress';
 
 export default defineConfig({
   e2e: {
-    baseUrl: 'http://localhost:5173', // Assuming Vite dev server runs here
+    baseUrl: 'http://localhost:5173',
     specPattern: 'cypress/e2e/**/*.cy.{js,jsx,ts,tsx}',
-    supportFile: false, // Or 'cypress/support/e2e.js' if you add custom commands
+    supportFile: 'cypress/support/e2e.js',
     video: false, // Disable video recording for now
     screenshotOnRunFailure: true,
     setupNodeEvents(/* on, config */) {

@@ -11,7 +11,8 @@ LASCMMG is a full-stack JavaScript application for managing billiards tournament
 - **Tournament Management**: Complete tournament lifecycle from creation to completion
 - **Player Management**: Registration, profiles, and statistics tracking
 - **Real-time Updates**: Live scoring and notifications via Socket.io
-- **Bracket Generation**: Automatic match scheduling and bracket creation
+- **Bracket Generation**: Single and double elimination. BYEs are spread so no match has two of them and end as walkovers (W.O.); in double elimination every player except the champion loses twice, and the Grand Final gets a tiebreaker only when the lower-bracket champion wins it. A result can be corrected while the next match is unplayed; draws are refused; the tournament turns "Concluído" when the champion is known
+- **Admin Reports & Activity Log**: Per-tournament progress and player ranking with CSV export; every admin change is recorded and listed in the panel
 - **Leaderboards**: Dynamic ranking and performance tracking
 - **Admin Dashboard**: Comprehensive tools for tournament administrators
 - **Security First**: JWT authentication, CSRF protection, rate limiting
@@ -89,7 +90,8 @@ CSRF_SECRET=your-32-char-random-string
 RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX_REQUESTS=1000
 
-# Database
+# Database (o DATA_DIR também guarda a configuração dos honeypots,
+# os IPs bloqueados e o log dos honeypots)
 DATA_DIR=./data
 BACKUP_DIR=./backups
 
@@ -197,6 +199,8 @@ lascmmg/
 
 ### System
 - `GET /ping` - Health check
+- `GET /api/system/summary` - Public league numbers (tournaments, players, matches played and pending)
+- `GET /api/admin/activity-log` - Admin activity log (paginated)
 - `GET /api/system/status` - System status
 - `GET /api/admin/backup` - Backup management
 - `GET /api/admin/performance` - Performance metrics
@@ -232,7 +236,10 @@ cd frontend-react && npm test
 npm run test:all
 
 # E2E tests (backend and Vite must be running, with an admin account;
-# on headless Linux run it under xvfb-run)
+# on headless Linux run it under xvfb-run). Specs: smoke (access and the main
+# flow), flows (double elimination to the champion, score corrections, import,
+# trash, backups, security, schedule, admins, activity log, reports, regular
+# user) and viewports (no horizontal scroll from 320 px to 1920 px)
 cd frontend-react && npm run test:e2e
 ```
 
