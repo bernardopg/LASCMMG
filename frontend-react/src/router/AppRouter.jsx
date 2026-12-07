@@ -82,7 +82,9 @@ const PublicRoute = ({ children }) => {
   }
 
   if (currentUser) {
-    return <Navigate to="/" replace />;
+    // Logo após o login este redirecionamento concorre com o da tela de
+    // login; os dois precisam apontar para o mesmo destino.
+    return <Navigate to={currentUser.role === 'admin' ? '/admin' : '/'} replace />;
   }
 
   return <ErrorBoundary>{children}</ErrorBoundary>;
