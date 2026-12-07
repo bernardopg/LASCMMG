@@ -21,6 +21,7 @@ import {
 } from 'react-icons/fa'; // Added FaExclamationTriangle
 import LoadingSpinner from '../../components/ui/loading/LoadingSpinner'; // Import LoadingSpinner
 import PageHeader from '../../components/ui/page/PageHeader'; // For consistent page titles
+import { formatBracketType } from '../../utils/tournamentLabels';
 // import BracketDisplay from '../../components/bracket/BracketDisplay'; // A component to render the bracket
 
 const ManageTournamentPage = () => {
@@ -151,7 +152,7 @@ const ManageTournamentPage = () => {
 
   if (!tournament) {
     return (
-      <div className="container mx-auto px-4 py-8 text-center">
+      <div className="mx-auto w-full max-w-7xl text-center">
         <FaExclamationTriangle className="mx-auto text-5xl text-red-400 mb-4" />
         <h2 className="text-2xl font-semibold text-red-300">Torneio não encontrado.</h2>
         <button
@@ -165,8 +166,8 @@ const ManageTournamentPage = () => {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-8">
         <PageHeader
           title={`Gerenciar: ${tournament.name}`}
           icon={FaCog}
@@ -196,7 +197,7 @@ const ManageTournamentPage = () => {
         <div className={`${cardBaseClasses} p-4`}>
           <h3 className="font-semibold text-lg mb-2 text-slate-200">Tipo</h3>
           <p className="text-slate-100 text-xl">
-            {tournament.bracket_type?.replace('-', ' ') || 'N/A'}
+            {formatBracketType(tournament.bracket_type, 'N/A')}
           </p>
         </div>
       </div>

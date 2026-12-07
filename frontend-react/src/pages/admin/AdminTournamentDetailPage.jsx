@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import LoadingSpinner from '../../components/ui/loading/LoadingSpinner';
 import PageHeader from '../../components/ui/page/PageHeader';
 import { getTournamentDetails } from '../../services/api';
+import { formatBracketType } from '../../utils/tournamentLabels';
 
 const AdminTournamentDetailPage = () => {
   const { id: tournamentIdFromParams } = useParams(); // Renamed for clarity
@@ -64,7 +65,7 @@ const AdminTournamentDetailPage = () => {
 
   if (error || !tournament) {
     return (
-      <div className="container mx-auto px-4 py-8 text-center">
+      <div className="mx-auto w-full max-w-7xl text-center">
         <FaInfoCircle size={48} className="mx-auto text-red-400 mb-4" />
         <h1 className="text-2xl font-semibold text-red-400 mb-2">Erro ao Carregar Torneio</h1>
         <p className="text-slate-300 mb-2">{error || 'Torneio não encontrado.'}</p>
@@ -81,14 +82,14 @@ const AdminTournamentDetailPage = () => {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader title={tournament.name} badge={{ text: 'Detalhes', icon: FaTrophy }} />
 
       <div className={cardBaseClasses}>
         <p className="text-slate-300 mb-6 text-lg">
           {tournament.description || 'Sem descrição detalhada.'}
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-4">
           <div className={detailItemClasses}>
             <span className={detailLabelClasses}>Data de Início</span>
             <p className={detailValueClasses}>
@@ -113,7 +114,7 @@ const AdminTournamentDetailPage = () => {
           <div className={detailItemClasses}>
             <span className={detailLabelClasses}>Tipo de Chaveamento</span>
             <p className={detailValueClasses}>
-              {tournament.bracket_type?.replace('-', ' ') || 'N/A'}
+              {formatBracketType(tournament.bracket_type, 'N/A')}
             </p>
           </div>
           <div className={detailItemClasses}>

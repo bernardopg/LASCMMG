@@ -96,7 +96,7 @@ const EditTournamentPage = () => {
 
   if (error || !tournament) {
     return (
-      <div className="container mx-auto px-4 py-8 text-center">
+      <div className="mx-auto w-full max-w-7xl text-center">
         <FaExclamationTriangle className="mx-auto text-5xl text-red-400 mb-4" />
         <h2 className="text-2xl font-semibold text-red-300">Erro ao Carregar Torneio</h2>
         <p className="text-slate-400 mt-2">
@@ -127,7 +127,7 @@ const EditTournamentPage = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <div className="max-w-3xl mx-auto">
         <PageHeader
           title={`Editar Torneio: ${tournament.name}`}

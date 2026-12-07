@@ -343,7 +343,7 @@ async function queryAuditLog(filters = {}, pagination = { page: 1, pageSize: 20 
     logger.error('AuditLogger', 'Erro ao consultar log de auditoria', {
       error: error.message,
     });
-    throw new Error('Erro ao consultar log de auditoria: ' + error.message);
+    throw new Error('Erro ao consultar log de auditoria: ' + error.message, { cause: error });
   }
 }
 

@@ -200,7 +200,7 @@ const AdminTrashTable = memo(() => {
         emptyMessage="Lixeira vazia."
         tableClassName="rounded-lg overflow-hidden"
         headerClassName="bg-slate-700"
-        rowClassName="bg-slate-800 hover:bg-slate-750 transition-colors duration-150"
+        rowClassName="bg-slate-800 hover:bg-slate-700/40 transition-colors duration-150"
         cellClassName="text-slate-300"
       />
     </div>

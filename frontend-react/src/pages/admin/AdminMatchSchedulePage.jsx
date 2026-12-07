@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FaCalendarAlt, FaSave, FaSearch, FaSpinner } from 'react-icons/fa';
 import { useMessage } from '../../context/MessageContext';
+import { useTournament } from '../../context/TournamentContext';
 import api, { getTournamentState } from '../../services/api';
 import LoadingSpinner from '../../components/ui/loading/LoadingSpinner'; // Import LoadingSpinner
 import PageHeader from '../../components/ui/page/PageHeader'; // For consistent page titles
@@ -11,7 +12,11 @@ import PageHeader from '../../components/ui/page/PageHeader'; // For consistent 
  * Integração: PATCH /api/tournaments/:tournamentId/matches/:matchId/schedule
  */
 const AdminMatchSchedulePage = () => {
-  const [tournamentId, setTournamentId] = useState('');
+  const { tournaments, currentTournament } = useTournament();
+  // Começa no torneio selecionado no cabeçalho; o admin pode trocar aqui.
+  const [selectedId, setSelectedId] = useState('');
+  const tournamentId = String(selectedId || currentTournament?.id || '');
+  const tournamentOptions = Array.isArray(tournaments) ? tournaments : [];
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -89,26 +94,30 @@ const AdminMatchSchedulePage = () => {
   const successButtonClasses = `${buttonBaseClasses} bg-emerald-600 hover:bg-emerald-700 text-white focus:ring-emerald-500`;
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader title="Agendamento de Partidas" icon={FaCalendarAlt} iconColor="text-lime-400" />
 
       <div className={`${cardBaseClasses} mb-6`}>
         <div className="flex flex-col md:flex-row gap-4 items-end">
           <div className="flex-1">
             <label htmlFor="tournament-id" className={labelClasses}>
-              ID do Torneio
+              Torneio
             </label>
-            <div className="relative">
-              <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" />
-              <input
-                id="tournament-id"
-                type="text"
-                className={`${inputBaseClasses} pl-10`}
-                value={tournamentId}
-                onChange={(e) => setTournamentId(e.target.value)}
-                placeholder="Digite o ID do torneio"
-              />
-            </div>
+            <select
+              id="tournament-id"
+              className={inputBaseClasses}
+              value={tournamentId}
+              onChange={(e) => setSelectedId(e.target.value)}
+            >
+              <option value="" disabled>
+                {tournamentOptions.length ? 'Selecione um torneio' : 'Nenhum torneio cadastrado'}
+              </option>
+              {tournamentOptions.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
           </div>
           <button
             className={`${primaryButtonClasses} w-full md:w-auto`}
@@ -222,7 +231,7 @@ const AdminMatchSchedulePage = () => {
         <div className={`${cardBaseClasses} p-8 text-center`}>
           <FaCalendarAlt className="mx-auto text-6xl text-slate-500 mb-4" />
           <p className="text-slate-400 text-lg">
-            Digite o ID de um torneio para visualizar e agendar suas partidas.
+            Selecione um torneio para visualizar e agendar suas partidas.
           </p>
         </div>
       )}

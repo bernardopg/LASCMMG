@@ -56,14 +56,14 @@ const MatchCard = ({ match, isSelected, onMatchClick }) => {
     transition-all duration-200 ease-in-out overflow-hidden
     ${
       isSelected
-        ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)] bg-gray-600 scale-105'
-        : 'border-[var(--card-border-color)] bg-gray-750 hover:bg-gray-700 hover:border-gray-500'
+        ? 'border-lime-400 ring-2 ring-lime-400 bg-slate-700'
+        : 'border-slate-600 bg-slate-900 hover:bg-slate-800 hover:border-slate-500'
     }
     ${p1IsBye || p2IsBye ? 'opacity-60 bg-gray-800' : ''}
   `;
 
   if (isFinalRound && (p1IsWinner || p2IsWinner)) {
-    cardClasses += ' border-[var(--color-primary)] shadow-lg'; // .bracket-final .bracket-match-card
+    cardClasses += ' border-amber-400 shadow-lg'; // .bracket-final .bracket-match-card
   }
 
   const matchStatus =
@@ -145,7 +145,7 @@ const MatchCard = ({ match, isSelected, onMatchClick }) => {
       {/* Connector Line: Horizontal part from match card */}
       {match.next_match_id && !p1IsBye && !p2IsBye && (
         <div
-          className="absolute top-1/2 -translate-y-1/2 h-[2px] bg-[var(--card-border-color,theme(colors.gray.500))] flex items-center"
+          className="absolute top-1/2 -translate-y-1/2 h-[2px] bg-slate-500 flex items-center"
           // Extends further into the spacer area.
           // The spacer in BracketSection is w-10 (40px) or md:w-16 (64px).
           style={{ left: '100%', width: 'calc(50% + 10px)' }} // Try to extend roughly half into spacer + a bit
@@ -153,7 +153,7 @@ const MatchCard = ({ match, isSelected, onMatchClick }) => {
         >
           {/* Small circle at the end of the line */}
           <div
-            className="w-2 h-2 rounded-full bg-[var(--card-border-color,theme(colors.gray.500))]"
+            className="w-2 h-2 rounded-full bg-slate-500"
             style={{ position: 'absolute', right: '-4px' }} // Position circle at the end
           ></div>
           {/* Note: Full connector lines (vertical segments and turns) require more complex

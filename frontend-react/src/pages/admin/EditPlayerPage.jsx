@@ -97,7 +97,7 @@ const EditPlayerPage = () => {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader title="Editar Jogador Global" icon={FaUserEdit} iconColor="text-lime-400" />
       <div className={cardBaseClasses}>
         <Formik

@@ -101,7 +101,7 @@ export const useErrorHandler = () => {
     (error) => {
       const status = error?.response?.status;
 
-      let message = 'Erro de autenticação';
+      let message;
 
       switch (status) {
         case 401:

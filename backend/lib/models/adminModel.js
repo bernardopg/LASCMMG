@@ -248,7 +248,9 @@ async function _handleFileBasedAdminAuthAndMigration(username, password, ipAddre
       },
       'File-based auth: Error parsing admin_credentials.json.'
     );
-    throw new Error('Erro ao processar arquivo de credenciais do administrador (JSON inválido).');
+    throw new Error('Erro ao processar arquivo de credenciais do administrador (JSON inválido).', {
+      cause: parseError,
+    });
   }
 
   if (!fileCredentials || !fileCredentials.username || !fileCredentials.hashedPassword) {

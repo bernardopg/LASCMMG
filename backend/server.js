@@ -17,7 +17,7 @@ const express = require('express');
 const path = require('path');
 const helmet = require('helmet');
 const cors = require('cors');
-const rateLimit = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const { randomUUID } = require('crypto');
 const swaggerUi = require('swagger-ui-express');
@@ -183,7 +183,10 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => {
     const username = req.body && typeof req.body.username === 'string' ? req.body.username : '';
-    return username ? `${req.ip}-${username}`.toLowerCase() : req.ip;
+    // ipKeyGenerator agrupa endereços IPv6 por sub-rede, para que um cliente
+    // não escape do limite trocando de endereço dentro do próprio bloco.
+    const ip = ipKeyGenerator(req.ip);
+    return username ? `${ip}-${username}`.toLowerCase() : ip;
   },
   skip: (req) => req.method === 'OPTIONS',
 });
@@ -369,7 +372,7 @@ app.use('/api', (req, res) => {
 });
 
 // Fallback da SPA: qualquer rota de navegação recebe o index.html do build.
-app.get('*', (req, res, next) => {
+app.get('/{*splat}', (req, res, next) => {
   if (path.extname(req.path).length > 0 && !req.path.endsWith('.html')) {
     return next();
   }
@@ -396,6 +399,12 @@ app.use(globalErrorHandler);
 async function startServer() {
   try {
     await applyDatabaseMigrations();
+    // Corrige contadores de jogadores gravados antes do recálculo automático.
+    await require('./lib/models/scoreModel')
+      .recalculatePlayerStats()
+      .catch((err) =>
+        logger.error({ err }, 'Falha ao recalcular estatísticas dos jogadores na inicialização.')
+      );
     await connectToRedis(); // Initialize Redis connection
 
     // Initialize performance optimizations

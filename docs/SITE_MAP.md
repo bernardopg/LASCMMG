@@ -359,7 +359,7 @@ COOKIE_SECRET=your-cookie-secret
 
 # Rate Limiting
 RATE_LIMIT_WINDOW=15min
-RATE_LIMIT_MAX=100
+RATE_LIMIT_MAX_REQUESTS=1000
 ```
 
 ## Desenvolvimento

@@ -5,7 +5,7 @@ const AdminActivityLogPage = () => {
   const infoBoxClasses = 'mt-8 p-4 border border-sky-500/40 rounded-lg bg-sky-500/10';
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <h1 className="text-3xl sm:text-4xl font-bold text-gray-100 mb-8 flex items-center">
         <FaHistory className="mr-3 h-8 w-8 text-lime-300" />
         Log de Atividades Administrativas

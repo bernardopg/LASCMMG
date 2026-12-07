@@ -15,7 +15,9 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f\u2028\u2029]+/g;
 function stripControlChars(value) {
   return typeof value === 'string' ? value.replace(CONTROL_CHARS, ' ') : value;
 }
-const defaultLogLevel = isProduction ? 'info' : 'debug';
+// Em testes o log fica mudo, a menos que LOG_LEVEL seja definido.
+const defaultLogLevel =
+  process.env.LOG_LEVEL || (NODE_ENV === 'test' ? 'silent' : isProduction ? 'info' : 'debug');
 
 // Opções de transporte para desenvolvimento (console) e produção (arquivo)
 const transport = pino.transport({

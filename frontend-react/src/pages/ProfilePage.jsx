@@ -80,7 +80,7 @@ const ProfilePage = () => {
   const primaryButtonClasses = `${buttonBaseClasses} bg-lime-600 hover:bg-lime-700 text-white focus:ring-lime-500`;
 
   return (
-    <div className="container mx-auto px-4 py-6 sm:py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl">
       <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-100 mb-6 sm:mb-8 lg:mb-10 text-center sm:text-left">
         Meu Perfil
       </h1>
@@ -92,7 +92,9 @@ const ProfilePage = () => {
             <h2 className="text-lg sm:text-xl lg:text-2xl font-semibold text-center text-gray-100 mb-1 break-words px-2">
               {currentUser.name || currentUser.username}
             </h2>
-            <p className="text-xs sm:text-sm text-center text-slate-400 mb-4 sm:mb-6 capitalize">{currentUser.role}</p>
+            <p className="text-xs sm:text-sm text-center text-slate-400 mb-4 sm:mb-6 capitalize">
+              {currentUser.role}
+            </p>
             <div className="text-xs sm:text-sm text-slate-300 space-y-2 border-t border-slate-700 pt-4">
               <p className="break-words">
                 <strong className="block sm:inline">Username/Email:</strong>

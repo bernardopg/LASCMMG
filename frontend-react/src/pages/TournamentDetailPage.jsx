@@ -12,7 +12,8 @@ import { Link, useParams } from 'react-router-dom';
 import LoadingSpinner from '../components/ui/loading/LoadingSpinner'; // Import LoadingSpinner
 import { useAuth } from '../context/AuthContext'; // To show admin buttons
 import { useMessage } from '../context/MessageContext';
-import { getPlayers, getTournamentDetails } from '../services/api'; // Assuming getPlayers can fetch by tournamentId
+import { getPlayers, getScores, getTournamentDetails } from '../services/api';
+import { formatBracketType } from '../utils/tournamentLabels';
 
 const TournamentDetailPage = () => {
   const { id: tournamentId } = useParams();
@@ -21,6 +22,7 @@ const TournamentDetailPage = () => {
 
   const [tournament, setTournament] = useState(null);
   const [players, setPlayers] = useState([]);
+  const [scores, setScores] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -35,6 +37,14 @@ const TournamentDetailPage = () => {
       // The getPlayers function in api.js already supports fetching by tournamentId
       const playersData = await getPlayers(tournamentId);
       setPlayers(playersData.players || []);
+
+      // Placares são complementares: uma falha aqui não derruba a página.
+      try {
+        const scoresData = await getScores(tournamentId);
+        setScores(scoresData.scores || []);
+      } catch {
+        setScores([]);
+      }
     } catch (err) {
       const errMsg = err.response?.data?.message || err.message || 'Erro desconhecido';
       setError(`Erro ao carregar dados do torneio: ${errMsg}`);
@@ -86,7 +96,7 @@ const TournamentDetailPage = () => {
 
   if (error) {
     return (
-      <div className="container mx-auto px-4 py-8 text-center">
+      <div className="mx-auto w-full max-w-7xl text-center">
         <FaInfoCircle size={48} className="mx-auto text-red-500 mb-4" />
         <h1 className="text-2xl font-semibold text-red-400 mb-2">Erro ao Carregar Torneio</h1>
         <p className="text-slate-400">{error}</p>
@@ -99,7 +109,7 @@ const TournamentDetailPage = () => {
 
   if (!tournament) {
     return (
-      <div className="container mx-auto px-4 py-8 text-center">
+      <div className="mx-auto w-full max-w-7xl text-center">
         <FaInfoCircle size={48} className="mx-auto text-slate-600 mb-4" />
         <h1 className="text-2xl font-semibold text-slate-100 mb-2">Torneio Não Encontrado</h1>
         <p className="text-slate-400">
@@ -113,11 +123,13 @@ const TournamentDetailPage = () => {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
-      <div className="bg-slate-800 shadow-2xl rounded-xl p-6 md:p-8 border border-slate-700">
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="bg-slate-800 shadow-2xl rounded-xl p-4 sm:p-6 md:p-8 border border-slate-700">
         <div className="flex flex-col md:flex-row justify-between items-start mb-6 pb-6 border-b border-slate-700">
           <div>
-            <h1 className="text-3xl md:text-4xl font-bold text-lime-300 mb-2">{tournament.name}</h1>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-lime-300 mb-2 break-words">
+              {tournament.name}
+            </h1>
             <p className="text-slate-400 text-lg">
               {tournament.description || 'Sem descrição adicional.'}
             </p>
@@ -132,7 +144,7 @@ const TournamentDetailPage = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-8">
           <div className={infoCardClasses}>
             <FaCalendarAlt className={infoCardIconClasses} />
             <h3 className={infoCardLabelClasses}>Datas</h3>
@@ -161,9 +173,7 @@ const TournamentDetailPage = () => {
           <div className={infoCardClasses}>
             <FaSitemap className={infoCardIconClasses} />
             <h3 className={infoCardLabelClasses}>Tipo de Chaveamento</h3>
-            <p className={infoCardValueClasses}>
-              {tournament.bracket_type?.replace('-', ' ') || 'Não definido'}
-            </p>
+            <p className={infoCardValueClasses}>{formatBracketType(tournament.bracket_type)}</p>
           </div>
           <div className={infoCardClasses}>
             <FaUsers className={infoCardIconClasses} />
@@ -208,11 +218,19 @@ const TournamentDetailPage = () => {
           {players.length > 0 ? (
             <ul className="divide-y divide-slate-700 max-h-96 overflow-y-auto bg-slate-700/30 p-4 rounded-lg">
               {players.map((player) => (
-                <li key={player.id} className="py-3 px-1">
-                  <span className="font-medium text-slate-100">{player.name}</span>
-                  {player.nickname && (
-                    <span className="text-sm text-slate-400 ml-2">({player.nickname})</span>
-                  )}
+                <li key={player.id} className="py-3 px-1 break-words">
+                  <Link
+                    to={`/players/${player.id}`}
+                    className="font-medium text-slate-100 hover:text-lime-400"
+                  >
+                    {player.name || player.PlayerName}
+                  </Link>
+                  {(player.nickname || player.Nickname) &&
+                    (player.nickname || player.Nickname) !== (player.name || player.PlayerName) && (
+                      <span className="text-sm text-slate-400 ml-2">
+                        ({player.nickname || player.Nickname})
+                      </span>
+                    )}
                 </li>
               ))}
             </ul>
@@ -223,14 +241,53 @@ const TournamentDetailPage = () => {
           )}
         </div>
 
-        {/* TODO: Add sections for Matches/Scores for this specific tournament */}
         <div className="mt-10 pt-6 border-t border-slate-700">
           <h2 className="text-2xl font-semibold text-gray-100 mb-4">Partidas Recentes</h2>
-          <div className="p-6 bg-slate-700/30 rounded-lg text-center">
-            <p className="text-slate-400">
-              (Visualização de partidas e placares deste torneio será implementada aqui.)
+          {scores.length > 0 ? (
+            <ul className="space-y-3">
+              {scores.slice(0, 10).map((score) => (
+                <li
+                  key={score.id}
+                  className="p-4 bg-slate-700/30 rounded-lg flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-400">
+                      {score.match_round || score.round || 'Partida'}
+                      {score.match_number ? ` · Partida #${score.match_number}` : ''}
+                    </p>
+                    <p className="text-slate-100 break-words">
+                      <span
+                        className={
+                          score.winner_id && score.winner_name === score.player1_name
+                            ? 'font-semibold text-lime-400'
+                            : ''
+                        }
+                      >
+                        {score.player1_name}
+                      </span>
+                      <span className="text-slate-500"> vs </span>
+                      <span
+                        className={
+                          score.winner_id && score.winner_name === score.player2_name
+                            ? 'font-semibold text-lime-400'
+                            : ''
+                        }
+                      >
+                        {score.player2_name}
+                      </span>
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-lg font-bold text-amber-400 tabular-nums">
+                    {score.player1_score} x {score.player2_score}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-slate-500 p-4 bg-slate-700/30 rounded-lg text-center">
+              Nenhuma partida com placar registrado ainda.
             </p>
-          </div>
+          )}
         </div>
       </div>
     </div>

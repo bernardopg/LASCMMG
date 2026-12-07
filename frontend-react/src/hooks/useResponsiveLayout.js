@@ -1,73 +1,62 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+// Below this width the sidebar becomes an off-canvas drawer (Tailwind `lg`).
+const MOBILE_QUERY = '(max-width: 1023.98px)';
+
+const readCollapsed = () => {
+  try {
+    return JSON.parse(localStorage.getItem('sidebar-collapsed')) === true;
+  } catch {
+    return false;
+  }
+};
+
+const matchesMobile = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(MOBILE_QUERY).matches
+    : false;
 
 /**
  * Custom hook for responsive layout management
  */
 const useResponsiveLayout = () => {
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
-    const saved = localStorage.getItem('sidebar-collapsed');
-    return saved ? JSON.parse(saved) : false;
-  });
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(readCollapsed);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(matchesMobile);
 
-  // Responsive screen detection with debounce
   useEffect(() => {
-    let timeoutId;
-
-    const checkScreenSize = () => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        const mobile = window.innerWidth < 1024;
-        const wasMobile = isMobile;
-
-        setIsMobile(mobile);
-
-        // Auto-collapse sidebar on small screens
-        if (mobile && !wasMobile) {
-          setIsSidebarCollapsed(true);
-          setIsMobileSidebarOpen(false);
-        }
-      }, 100);
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const mql = window.matchMedia(MOBILE_QUERY);
+    const onChange = (e) => {
+      setIsMobile(e.matches);
+      if (!e.matches) setIsMobileSidebarOpen(false);
     };
-
-    checkScreenSize();
-    window.addEventListener('resize', checkScreenSize);
-
-    return () => {
-      window.removeEventListener('resize', checkScreenSize);
-      clearTimeout(timeoutId);
-    };
-  }, [isMobile]);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
 
   // Persist sidebar state
   useEffect(() => {
-    localStorage.setItem('sidebar-collapsed', JSON.stringify(isSidebarCollapsed));
+    try {
+      localStorage.setItem('sidebar-collapsed', JSON.stringify(isSidebarCollapsed));
+    } catch {
+      // Storage unavailable (private mode): keep the state in memory only.
+    }
   }, [isSidebarCollapsed]);
 
-  // Close mobile sidebar on navigation
+  // Lock page scroll while the drawer is open.
   useEffect(() => {
-    if (isMobile && isMobileSidebarOpen) {
-      const handleNavigation = () => {
-        setIsMobileSidebarOpen(false);
-      };
-
-      window.addEventListener('popstate', handleNavigation);
-      return () => window.removeEventListener('popstate', handleNavigation);
-    }
+    if (!isMobile || !isMobileSidebarOpen) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
   }, [isMobile, isMobileSidebarOpen]);
 
-  const toggleSidebarCollapse = () => {
-    setIsSidebarCollapsed((prev) => !prev);
-  };
-
-  const toggleMobileSidebar = () => {
-    setIsMobileSidebarOpen((prev) => !prev);
-  };
-
-  const closeMobileSidebar = () => {
-    setIsMobileSidebarOpen(false);
-  };
+  const toggleSidebarCollapse = useCallback(() => setIsSidebarCollapsed((prev) => !prev), []);
+  const toggleMobileSidebar = useCallback(() => setIsMobileSidebarOpen((prev) => !prev), []);
+  const closeMobileSidebar = useCallback(() => setIsMobileSidebarOpen(false), []);
 
   return {
     isSidebarCollapsed,

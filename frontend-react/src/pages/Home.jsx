@@ -18,6 +18,7 @@ import { Button, Card } from '../components/ui';
 import { useMessage } from '../context/MessageContext';
 import { useTournament } from '../context/TournamentContext';
 import api from '../services/api';
+import { formatBracketType } from '../utils/tournamentLabels';
 
 const formatNumber = (num) => {
   if (num === null || num === undefined) return '0';
@@ -209,7 +210,7 @@ const CurrentTournament = ({ currentTournament }) => {
         </div>
 
         <div className="p-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
             {[
               {
                 label: 'Participantes',
@@ -220,8 +221,7 @@ const CurrentTournament = ({ currentTournament }) => {
               },
               {
                 label: 'Formato',
-                value:
-                  currentTournament.bracket_type?.replace('-', ' ').toUpperCase() || 'ELIMINATÓRIA',
+                value: formatBracketType(currentTournament.bracket_type, 'Eliminatória'),
                 icon: FaSitemap,
                 color: 'from-lime-500 to-lime-600',
                 textColor: 'text-lime-300',
@@ -321,7 +321,7 @@ const GeneralStatsSection = ({ generalStats, statsLoading }) => {
           Estatísticas Gerais
         </h2>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
         {statsData.map((stat) => (
           <StatCard key={stat.title} {...stat} />
         ))}

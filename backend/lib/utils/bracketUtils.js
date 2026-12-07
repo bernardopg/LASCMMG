@@ -318,7 +318,7 @@ function generateDoubleEliminationBracket(players, baseState) {
     }
   }
   newState.matches[lbFinalMatchId].nextMatch = null;
-  const gfMatchId1 = matchIdCounter++;
+  const gfMatchId1 = matchIdCounter;
   const wbFinalMatchId = wbMatchIdsByRound[wbMatchIdsByRound.length - 1][0];
   newState.matches[gfMatchId1] = {
     players: [

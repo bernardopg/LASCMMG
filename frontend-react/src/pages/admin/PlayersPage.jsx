@@ -165,7 +165,7 @@ const PlayerCard = ({
         </div>
       </div>
 
-      <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-600 flex justify-between items-center">
+      <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-600 flex flex-wrap justify-between items-center gap-2">
         <div className="text-sm">
           <span className="text-gray-500 dark:text-gray-400 mr-2">Gênero:</span>
           <span className="font-medium">{player.gender || 'N/A'}</span>
@@ -771,7 +771,11 @@ const PlayersPage = () => {
   const [sortDirection, setSortDirection] = useState('asc');
 
   // UI states
-  const [viewMode, setViewMode] = useState('table');
+  const [viewMode, setViewMode] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767.98px)').matches
+      ? 'cards'
+      : 'table'
+  );
   const [selectedPlayers, setSelectedPlayers] = useState([]);
   const [isCompactView, setIsCompactView] = useState(false);
 
@@ -1070,7 +1074,7 @@ const PlayersPage = () => {
   );
 
   return (
-    <div className="px-4 py-6 max-w-7xl mx-auto">
+    <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <div className="mb-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4">
@@ -1172,7 +1176,7 @@ const PlayersPage = () => {
 
       {/* Filters */}
       <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm p-4 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Search */}
           <div className="relative">
             <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />

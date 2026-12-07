@@ -412,58 +412,47 @@ router.get('/trash', validateRequest(adminGetTrashQuerySchema), async (req, res)
   try {
     const { page, limit, itemType } = req.query;
 
+    // Os models não filtram só os excluídos: busca tudo com os excluídos
+    // incluídos e filtra aqui, para que total e páginas batam com os itens.
+    const isDeleted = (item) => Number(item.is_deleted) === 1;
     let trashItems = [];
-    let total = 0;
 
     if (!itemType || itemType === 'players') {
-      const { players, total: playersTotal } = await playerModel.getAllPlayers({
-        limit: itemType === 'players' ? limit : undefined,
-        offset: itemType === 'players' ? (page - 1) * limit : 0,
+      const { players } = await playerModel.getAllPlayers({
         includeDeleted: true,
-        deletedOnly: true,
+        filters: { is_deleted: true },
       });
-      trashItems = trashItems.concat(players.map((player) => ({ ...player, type: 'player' })));
-      total += playersTotal;
+      trashItems = trashItems.concat(
+        players.filter(isDeleted).map((player) => ({ ...player, type: 'player' }))
+      );
     }
 
     if (!itemType || itemType === 'tournaments') {
-      const { tournaments } = await tournamentModel.getAllTournaments({
-        limit: itemType === 'tournaments' ? limit : undefined,
-        offset: itemType === 'tournaments' ? (page - 1) * limit : 0,
-        includeDeleted: true,
-      });
-      const deletedTournaments = tournaments.filter((t) => t.is_deleted);
+      const { tournaments } = await tournamentModel.getAllTournaments({ includeDeleted: true });
       trashItems = trashItems.concat(
-        deletedTournaments.map((tournament) => ({ ...tournament, type: 'tournament' }))
+        tournaments.filter(isDeleted).map((tournament) => ({ ...tournament, type: 'tournament' }))
       );
-      total += deletedTournaments.length;
     }
 
     if (!itemType || itemType === 'scores') {
-      const { scores, total: scoresTotal } = await scoreModel.getAllScores({
-        limit: itemType === 'scores' ? limit : undefined,
-        offset: itemType === 'scores' ? (page - 1) * limit : 0,
+      const { scores } = await scoreModel.getAllScores({
         includeDeleted: true,
-        deletedOnly: true,
+        filters: { is_deleted: true },
       });
-      trashItems = trashItems.concat(scores.map((score) => ({ ...score, type: 'score' })));
-      total += scoresTotal;
+      trashItems = trashItems.concat(
+        scores.filter(isDeleted).map((score) => ({ ...score, type: 'score' }))
+      );
     }
 
-    // Sort by deleted_at desc
     trashItems.sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
 
-    // Apply pagination if getting all types
-    if (!itemType) {
-      const startIndex = (page - 1) * limit;
-      const endIndex = startIndex + limit;
-      trashItems = trashItems.slice(startIndex, endIndex);
-    }
+    const total = trashItems.length;
+    const startIndex = (page - 1) * limit;
 
     res.json({
       success: true,
-      items: trashItems,
-      totalPages: Math.ceil(total / limit),
+      items: trashItems.slice(startIndex, startIndex + limit),
+      totalPages: Math.max(1, Math.ceil(total / limit)),
       currentPage: page,
       totalItems: total,
     });

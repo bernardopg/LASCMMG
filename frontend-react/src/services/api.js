@@ -589,6 +589,32 @@ export const getAdminStats = async () => {
 };
 
 /**
+ * Admin - Backups
+ */
+export const getBackups = async () => {
+  const response = await api.get('/api/admin/backup/list');
+  return response.data;
+};
+
+export const createBackup = async () => {
+  const response = await api.post('/api/admin/backup/create', { type: 'manual' });
+  return response.data;
+};
+
+export const restoreBackup = async (backupFileName) => {
+  const response = await api.post('/api/admin/backup/restore', {
+    backupFileName,
+    force: true,
+  });
+  return response.data;
+};
+
+export const deleteBackup = async (fileName) => {
+  const response = await api.delete(`/api/admin/backup/${encodeURIComponent(fileName)}`);
+  return response.data;
+};
+
+/**
  * Admin - Trash Management
  */
 export const getTrashItems = async ({ page = 1, limit = 10, itemType = null } = {}) => {

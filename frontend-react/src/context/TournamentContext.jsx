@@ -65,7 +65,7 @@ export const TournamentProvider = ({ children }) => {
           console.error('Erro ao carregar torneios:', err);
           const errorMessage = err.response?.data?.message || 'Falha ao carregar torneios';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }
@@ -145,7 +145,7 @@ export const TournamentProvider = ({ children }) => {
           console.error('Erro ao criar torneio:', err);
           const errorMessage = err.response?.data?.message || 'Falha ao criar torneio';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }
@@ -185,7 +185,7 @@ export const TournamentProvider = ({ children }) => {
           console.error('Erro ao atualizar torneio:', err);
           const errorMessage = err.response?.data?.message || 'Falha ao atualizar torneio';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }
@@ -230,7 +230,7 @@ export const TournamentProvider = ({ children }) => {
           console.error('Erro ao excluir torneio:', err);
           const errorMessage = err.response?.data?.message || 'Falha ao excluir torneio';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }
@@ -260,7 +260,7 @@ export const TournamentProvider = ({ children }) => {
           console.error('Erro ao carregar jogadores:', err);
           const errorMessage = err.response?.data?.message || 'Falha ao carregar jogadores';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }
@@ -290,7 +290,7 @@ export const TournamentProvider = ({ children }) => {
           console.error('Erro ao carregar brackets:', err);
           const errorMessage = err.response?.data?.message || 'Falha ao carregar brackets';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }
@@ -337,7 +337,7 @@ export const TournamentProvider = ({ children }) => {
           const errorMessage =
             err.response?.data?.message || 'Falha ao recarregar detalhes do torneio';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }
@@ -358,7 +358,7 @@ export const TournamentProvider = ({ children }) => {
           console.error('Erro ao adicionar jogador ao torneio:', err);
           const errorMessage = err.response?.data?.message || 'Falha ao adicionar jogador';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }
@@ -383,7 +383,7 @@ export const TournamentProvider = ({ children }) => {
             console.error('Erro ao remover jogador do torneio:', err);
             const errorMessage = err.response?.data?.message || 'Falha ao remover jogador';
             setError(errorMessage);
-            throw new Error(errorMessage);
+            throw new Error(errorMessage, { cause: err });
           } finally {
             setLoading(false);
           }
@@ -416,7 +416,7 @@ export const TournamentProvider = ({ children }) => {
           console.error('Erro ao iniciar torneio:', err);
           const errorMessage = err.response?.data?.message || 'Falha ao iniciar torneio';
           setError(errorMessage);
-          throw new Error(errorMessage);
+          throw new Error(errorMessage, { cause: err });
         } finally {
           setLoading(false);
         }

@@ -48,10 +48,25 @@ const PaginatedTable = ({
     delete: `${actionButtonBaseClass} text-red-400 focus:ring-red-500`,
   };
 
+  if (data.length === 0) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="rounded-lg border border-gray-700 bg-slate-800 px-4 py-10">
+          <EmptyState
+            iconName={SearchX}
+            title={emptyMessage}
+            message="Verifique os filtros aplicados ou tente novamente mais tarde."
+            iconClassName="w-12 h-12 text-gray-500"
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col">
-      <div className={`-my-2 overflow-x-auto sm:-mx-6 lg:-mx-8 ${tableClassName}`}>
-        <div className="py-2 align-middle inline-block min-w-full sm:px-6 lg:px-8">
+      <div className={`overflow-x-auto ${tableClassName}`}>
+        <div className="align-middle inline-block min-w-full">
           <div className="shadow-xl overflow-hidden border-b border-gray-700 sm:rounded-lg bg-slate-800">
             <table className="min-w-full divide-y divide-gray-700">
               <thead className={`bg-slate-700/50 ${headerClassName}`}>

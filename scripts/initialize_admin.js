@@ -56,7 +56,7 @@ function getArgs() {
 
 async function initializeAdmin() {
   const args = getArgs();
-  let adminConfig = {};
+  let adminConfig;
 
   // As contas --default e --test usam senhas fixas e públicas neste repositório.
   if ((args.default || args.test) && process.env.NODE_ENV === 'production') {
