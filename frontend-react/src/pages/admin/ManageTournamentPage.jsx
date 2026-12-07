@@ -1,28 +1,89 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import {
-  getTournamentDetails,
-  getPlayers, // This fetches players for a specific tournament
-  getAdminPlayers, // This fetches all players, can be filtered
-  assignPlayerToTournamentAPI, // Newly added API function
-  generateTournamentBracket,
-  getTournamentState, // Added getTournamentState
-} from '../../services/api';
-import { useMessage } from '../../context/MessageContext';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FaCog,
-  FaUsers,
+  FaCrown,
+  FaEdit,
+  FaExclamationTriangle,
+  FaPlus,
   FaSitemap,
   FaSpinner,
-  FaEdit,
-  FaListOl,
-  FaPlus,
-  FaExclamationTriangle,
-} from 'react-icons/fa'; // Added FaExclamationTriangle
-import LoadingSpinner from '../../components/ui/loading/LoadingSpinner'; // Import LoadingSpinner
-import PageHeader from '../../components/ui/page/PageHeader'; // For consistent page titles
+} from 'react-icons/fa';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import LoadingSpinner from '../../components/ui/loading/LoadingSpinner';
+import PageHeader from '../../components/ui/page/PageHeader';
+import { useMessage } from '../../context/MessageContext';
+import {
+  assignPlayerToTournamentAPI,
+  generateTournamentBracket,
+  getAdminPlayers,
+  getPlayers,
+  getTournamentDetails,
+  getTournamentState,
+} from '../../services/api';
 import { formatBracketType } from '../../utils/tournamentLabels';
-// import BracketDisplay from '../../components/bracket/BracketDisplay'; // A component to render the bracket
+
+const STATUS_TEXT = {
+  'Em Andamento': 'text-green-400',
+  Pendente: 'text-amber-400',
+  Concluído: 'text-sky-400',
+  Cancelado: 'text-red-400',
+};
+
+const BRACKET_LABELS = {
+  WB: 'Chave superior',
+  LB: 'Chave inferior',
+  GF: 'Grande Final',
+};
+
+const errorText = (err) => err.response?.data?.message || err.message;
+const playerName = (p) => p?.name || p?.PlayerName || 'Jogador';
+const isReal = (p) => p && p.db_id != null;
+const isDecided = (m) => m.winner === 0 || m.winner === 1;
+
+const card = 'rounded-2xl border border-slate-700 bg-slate-800/70 p-5 sm:p-6';
+const button =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-50';
+
+/** Uma linha de partida com placar e a ação de lançar/editar. */
+const MatchRow = ({ matchKey, match, tournamentId }) => {
+  const [first, second] = match.players || [];
+  const ready = isReal(first) && isReal(second);
+  const decided = isDecided(match);
+  const score = Array.isArray(match.score) && match.score[0] != null ? match.score : null;
+
+  let statusText = 'Aguardando jogadores';
+  if (match.walkover) statusText = `W.O.: ${playerName(match.players[match.winner])} avança`;
+  else if (decided && score) statusText = `Placar: ${score[0]} x ${score[1]}`;
+  else if (ready) statusText = 'Pronta para jogar';
+
+  return (
+    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="break-words text-sm font-medium text-slate-100">
+          <span className="text-slate-500">#{matchKey}</span>{' '}
+          <span className={decided && match.winner === 0 ? 'text-green-300' : ''}>
+            {playerName(first)}
+          </span>{' '}
+          <span className="text-slate-500">vs</span>{' '}
+          <span className={decided && match.winner === 1 ? 'text-green-300' : ''}>
+            {playerName(second)}
+          </span>
+        </p>
+        <p className={`text-xs ${ready && !decided ? 'text-amber-300' : 'text-slate-400'}`}>
+          {statusText}
+        </p>
+      </div>
+      {ready && !match.walkover && (
+        <Link
+          to={`/admin/tournaments/${tournamentId}/matches/${matchKey}/score`}
+          className={`${button} shrink-0 border border-lime-600/60 text-lime-300 hover:bg-lime-600/15 focus-visible:ring-lime-400`}
+        >
+          {decided ? 'Editar placar' : 'Lançar placar'}
+        </Link>
+      )}
+    </li>
+  );
+};
 
 const ManageTournamentPage = () => {
   const { id: tournamentId } = useParams();
@@ -30,49 +91,44 @@ const ManageTournamentPage = () => {
   const { showError, showSuccess } = useMessage();
 
   const [tournament, setTournament] = useState(null);
-  const [players, setPlayers] = useState([]); // Players in this tournament
-  const [globalPlayers, setGlobalPlayers] = useState([]); // Players not in any tournament
-  const [selectedGlobalPlayerId, setSelectedGlobalPlayerId] = useState('');
-  const [bracketState, setBracketState] = useState(null); // To store parsed state_json
+  const [players, setPlayers] = useState([]);
+  const [availablePlayers, setAvailablePlayers] = useState([]);
+  const [selectedPlayerId, setSelectedPlayerId] = useState('');
+  const [bracket, setBracket] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [assignLoading, setAssignLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [assigning, setAssigning] = useState(false);
 
   const fetchTournamentData = useCallback(async () => {
-    setLoading(true);
     try {
-      const detailsData = await getTournamentDetails(tournamentId);
-      setTournament(detailsData.tournament);
-      if (detailsData.tournament?.state_json) {
+      const details = await getTournamentDetails(tournamentId);
+      const current = details.tournament;
+      setTournament(current);
+
+      let state = null;
+      if (current?.state_json) {
         try {
-          setBracketState(JSON.parse(detailsData.tournament.state_json));
-        } catch (e) {
-          console.error('Error parsing tournament state_json:', e);
-          showError('Erro ao processar dados do chaveamento.');
-          setBracketState({ matches: {}, rounds: [] }); // Default empty state
+          state = JSON.parse(current.state_json);
+        } catch {
+          showError('Não foi possível ler o chaveamento salvo.');
         }
       } else {
-        // If state_json is null or undefined, try fetching from /state endpoint
-        const stateData = await getTournamentState(tournamentId); // Use service function
-        setBracketState(stateData || { matches: {}, rounds: [] }); // Assuming stateData is the direct state object
+        state = await getTournamentState(tournamentId).catch(() => null);
       }
+      setBracket(state);
 
-      const playersData = await getPlayers(tournamentId);
-      setPlayers(playersData.players || []);
+      const enrolled = await getPlayers(tournamentId);
+      setPlayers(enrolled.players || []);
 
-      // Fetch global players (not assigned to any tournament)
-      // We assume getAdminPlayers can take a filter like { tournament_id: null }
-      // This might require an adjustment in getAdminPlayers if it doesn't support null filter directly
-      // or a specific backend endpoint for unassigned players.
-      // For now, let's assume a filter for `tournament_id: 'NULL'` or similar works.
-      // A more robust way would be a dedicated endpoint or ensuring the filter works as expected.
-      // Updated to pass null instead of 'NULL'
-      const adminPlayersData = await getAdminPlayers({ filters: { tournament_id: null } });
-      // O filtro por tournament_id nulo não é aplicado pela API, então os
-      // jogadores já vinculados a algum torneio são retirados aqui.
-      setGlobalPlayers((adminPlayersData.players || []).filter((gp) => !gp.tournament_id));
+      if (current?.status === 'Pendente') {
+        // Jogadores sem torneio podem ser inscritos (um jogador por torneio).
+        const all = await getAdminPlayers({ limit: 100 });
+        setAvailablePlayers((all.players || []).filter((p) => !p.tournament_id));
+      } else {
+        setAvailablePlayers([]);
+      }
     } catch (err) {
-      showError(`Erro ao carregar dados do torneio: ${err.response?.data?.message || err.message}`);
+      showError(`Erro ao carregar dados do torneio: ${errorText(err)}`);
       setTournament(null);
     } finally {
       setLoading(false);
@@ -84,260 +140,273 @@ const ManageTournamentPage = () => {
   }, [fetchTournamentData]);
 
   const handleAssignPlayer = async () => {
-    if (!selectedGlobalPlayerId) {
-      showError('Por favor, selecione um jogador para adicionar.');
-      return;
-    }
-    setAssignLoading(true);
+    if (!selectedPlayerId) return;
+    setAssigning(true);
     try {
-      await assignPlayerToTournamentAPI(tournamentId, selectedGlobalPlayerId);
-      showSuccess('Jogador adicionado ao torneio com sucesso!');
-      setSelectedGlobalPlayerId(''); // Reset selection
-      fetchTournamentData(); // Refresh both tournament players and global players list
+      await assignPlayerToTournamentAPI(tournamentId, selectedPlayerId);
+      showSuccess('Jogador inscrito no torneio.');
+      setSelectedPlayerId('');
+      await fetchTournamentData();
     } catch (err) {
-      showError(`Erro ao adicionar jogador: ${err.response?.data?.message || err.message}`);
+      showError(`Erro ao inscrever jogador: ${errorText(err)}`);
     } finally {
-      setAssignLoading(false);
+      setAssigning(false);
     }
   };
 
   const handleGenerateBracket = async () => {
-    if (!tournament || tournament.status !== 'Pendente') {
-      showError('O chaveamento só pode ser gerado para torneios pendentes.');
-      return;
-    }
-    setActionLoading(true);
+    setGenerating(true);
     try {
       const result = await generateTournamentBracket(tournamentId);
-      showSuccess(result.message || 'Chaveamento gerado com sucesso!');
-      fetchTournamentData(); // Refresh all data
+      showSuccess(result.message || 'Chaveamento gerado.');
+      await fetchTournamentData();
     } catch (err) {
-      showError(`Erro ao gerar chaveamento: ${err.response?.data?.message || err.message}`);
+      showError(`Erro ao gerar chaveamento: ${errorText(err)}`);
     } finally {
-      setActionLoading(false);
+      setGenerating(false);
     }
   };
 
-  // Placeholder for other actions like updating match scores, advancing players etc.
-
-  const cardBaseClasses = 'bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700';
-  const buttonBaseClasses =
-    'inline-flex items-center justify-center px-4 py-2 rounded-md font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed';
-  const primaryButtonClasses = `${buttonBaseClasses} bg-lime-600 hover:bg-lime-700 text-white focus:ring-lime-500`;
-  const outlineButtonClasses = `${buttonBaseClasses} border border-slate-500 hover:border-lime-500 text-slate-300 hover:text-lime-400 hover:bg-slate-700/50 focus:ring-lime-500`;
-  const successButtonClasses = `${buttonBaseClasses} bg-emerald-600 hover:bg-emerald-700 text-white focus:ring-emerald-500`;
-  const selectClasses =
-    'form-select flex-grow mt-1 block w-full py-2 px-3 border border-slate-600 bg-slate-700 rounded-md shadow-sm focus:outline-none focus:ring-lime-500 focus:border-lime-500 sm:text-sm text-slate-100';
-
-  const getStatusTextClass = (status) => {
-    switch (status) {
-      case 'Em Andamento':
-        return 'text-green-400';
-      case 'Pendente':
-        return 'text-yellow-400';
-      case 'Concluído':
-        return 'text-sky-400';
-      default:
-        return 'text-slate-400';
+  // Partidas agrupadas por chave e rodada, na ordem do chaveamento. O
+  // desempate da Grande Final some quando não vai ser disputado.
+  const groups = useMemo(() => {
+    const matches = bracket?.matches ? Object.entries(bracket.matches) : [];
+    const ordered = matches.filter(([, m]) => !m.skipped).sort(([a], [b]) => Number(a) - Number(b));
+    const map = new Map();
+    for (const [key, match] of ordered) {
+      const bracketKey = match.bracket || 'WB';
+      const groupKey = `${bracketKey}|${match.roundName || 'Rodada'}`;
+      if (!map.has(groupKey))
+        map.set(groupKey, { bracket: bracketKey, round: match.roundName || 'Rodada', items: [] });
+      map.get(groupKey).items.push([key, match]);
     }
-  };
+    return [...map.values()];
+  }, [bracket]);
+
+  const progress = useMemo(() => {
+    const all = groups.flatMap((g) => g.items.map(([, m]) => m));
+    const real = all.filter((m) => !m.walkover);
+    return { done: real.filter(isDecided).length, total: real.length };
+  }, [groups]);
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[calc(100vh-10rem)]">
-        <LoadingSpinner size="lg" message="Carregando gerenciamento do torneio..." />
+      <div className="flex min-h-[calc(100vh-10rem)] items-center justify-center">
+        <LoadingSpinner size="lg" message="Carregando o torneio..." />
       </div>
     );
   }
 
   if (!tournament) {
     return (
-      <div className="mx-auto w-full max-w-7xl text-center">
-        <FaExclamationTriangle className="mx-auto text-5xl text-red-400 mb-4" />
-        <h2 className="text-2xl font-semibold text-red-300">Torneio não encontrado.</h2>
+      <div className="mx-auto w-full max-w-3xl py-12 text-center">
+        <FaExclamationTriangle className="mx-auto mb-4 text-5xl text-red-400" aria-hidden="true" />
+        <h1 className="text-2xl font-semibold text-red-300">Torneio não encontrado.</h1>
         <button
+          type="button"
           onClick={() => navigate('/admin/tournaments')}
-          className={`${primaryButtonClasses} mt-6`}
+          className={`${button} mt-6 bg-lime-600 text-white hover:bg-lime-500 focus-visible:ring-lime-400`}
         >
-          Voltar para Lista de Torneios
+          Voltar para a lista de torneios
         </button>
       </div>
     );
   }
 
+  const pending = tournament.status === 'Pendente';
+  const champion = bracket?.champion;
+  const isDouble = groups.some((g) => g.bracket !== 'WB');
+
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-8">
-        <PageHeader
-          title={`Gerenciar: ${tournament.name}`}
-          icon={FaCog}
-          iconColor="text-lime-400"
-        />
-        <Link
-          to={`/admin/tournaments/edit/${tournamentId}`}
-          className={`${outlineButtonClasses} text-xs py-1.5 px-3 mt-4 md:mt-0`}
-        >
-          <FaEdit className="mr-2 h-3.5 w-3.5" /> Editar Detalhes
-        </Link>
-      </div>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <PageHeader
+        title={tournament.name}
+        subtitle="Gerenciar torneio"
+        icon={FaCog}
+        smallMargin
+        actions={
+          <>
+            <Link
+              to={`/admin/tournaments/${tournamentId}/edit`}
+              className={`${button} border border-slate-600 text-slate-200 hover:border-lime-500 hover:text-lime-300 focus-visible:ring-lime-400`}
+            >
+              <FaEdit aria-hidden="true" /> Editar dados
+            </Link>
+            <Link
+              to={`/brackets/${tournamentId}`}
+              className={`${button} bg-lime-600 text-white hover:bg-lime-500 focus-visible:ring-lime-400`}
+            >
+              <FaSitemap aria-hidden="true" /> Ver chaveamento
+            </Link>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className={`${cardBaseClasses} p-4`}>
-          <h3 className="font-semibold text-lg mb-2 text-slate-200">Status</h3>
-          <p className={`font-bold text-xl ${getStatusTextClass(tournament.status)}`}>
-            {tournament.status}
-          </p>
+      {champion && (
+        <div className="flex items-center gap-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5">
+          <FaCrown className="h-8 w-8 shrink-0 text-amber-400" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-300">Campeão</p>
+            <p className="break-words text-xl font-bold text-slate-100">{champion.name}</p>
+          </div>
         </div>
-        <div className={`${cardBaseClasses} p-4`}>
-          <h3 className="font-semibold text-lg mb-2 text-slate-200">Jogadores</h3>
-          <p className="text-slate-100 text-xl">
-            {players.length} / {tournament.num_players_expected || 'N/A'}
-          </p>
-        </div>
-        <div className={`${cardBaseClasses} p-4`}>
-          <h3 className="font-semibold text-lg mb-2 text-slate-200">Tipo</h3>
-          <p className="text-slate-100 text-xl">
-            {formatBracketType(tournament.bracket_type, 'N/A')}
-          </p>
-        </div>
-      </div>
+      )}
 
-      <div className="mb-8 space-y-4 md:space-y-0 md:flex md:space-x-4">
-        {tournament.status === 'Pendente' && (
-          <button
-            onClick={handleGenerateBracket}
-            className={`${successButtonClasses} text-sm`}
-            disabled={actionLoading || players.length < 2}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ['Status', tournament.status, STATUS_TEXT[tournament.status] || 'text-slate-200'],
+          [
+            'Jogadores',
+            `${players.length} / ${tournament.num_players_expected || '—'}`,
+            'text-slate-100',
+          ],
+          ['Formato', formatBracketType(tournament.bracket_type), 'text-slate-100'],
+          [
+            'Partidas',
+            progress.total ? `${progress.done} / ${progress.total}` : '—',
+            'text-slate-100',
+          ],
+        ].map(([label, value, color]) => (
+          <div
+            key={label}
+            className="min-w-0 rounded-xl border border-slate-700 bg-slate-800/70 p-4"
           >
-            {actionLoading ? (
-              <FaSpinner className="animate-spin mr-2 h-4 w-4" />
-            ) : (
-              <FaSitemap className="mr-2 h-4 w-4" />
-            )}
-            {actionLoading ? 'Gerando...' : 'Gerar Chaveamento'}
-          </button>
-        )}
-        <Link
-          to={`/brackets?tournament=${tournamentId}`}
-          className={`${primaryButtonClasses} text-sm`}
-        >
-          <FaSitemap className="mr-2 h-4 w-4" /> Ver Chaveamento Público
-        </Link>
-        {/* Add more action buttons here: e.g., Finalizar Torneio, Resetar Chaveamento */}
-      </div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              {label}
+            </dt>
+            <dd className={`mt-1 break-words text-base font-bold sm:text-lg ${color}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className={`${cardBaseClasses} mb-8`}>
-        <h2 className="text-xl font-semibold mb-4 text-slate-100">
-          Adicionar Jogador Existente ao Torneio
-        </h2>
-        {globalPlayers.length > 0 ? (
-          <div className="flex items-center space-x-3">
-            <select
-              value={selectedGlobalPlayerId}
-              onChange={(e) => setSelectedGlobalPlayerId(e.target.value)}
-              className={selectClasses}
-              disabled={assignLoading}
-            >
-              <option value="" className="bg-slate-700 text-slate-400">
-                Selecione um jogador global
-              </option>
-              {globalPlayers.map((gp) => (
-                <option key={gp.id} value={gp.id} className="bg-slate-700 text-slate-100">
-                  {gp.name} ({gp.nickname || 'N/A'}) - ID: {gp.id}
-                </option>
-              ))}
-            </select>
+      {pending && (
+        <section className={card} aria-labelledby="enroll-title">
+          <h2 id="enroll-title" className="text-lg font-semibold text-slate-100">
+            Inscrições
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Inscreva os jogadores e gere o chaveamento. Depois disso a lista fica fechada.
+          </p>
+
+          {availablePlayers.length > 0 ? (
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <label htmlFor="player-to-add" className="sr-only">
+                Jogador para inscrever
+              </label>
+              <select
+                id="player-to-add"
+                value={selectedPlayerId}
+                onChange={(e) => setSelectedPlayerId(e.target.value)}
+                disabled={assigning}
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-700 px-3 text-sm text-slate-100 focus:border-lime-500 focus:outline-none focus:ring-2 focus:ring-lime-500"
+              >
+                <option value="">Escolha um jogador</option>
+                {availablePlayers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.nickname ? ` (${p.nickname})` : ''}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleAssignPlayer}
+                disabled={assigning || !selectedPlayerId}
+                className={`${button} bg-lime-600 text-white hover:bg-lime-500 focus-visible:ring-lime-400`}
+              >
+                {assigning ? (
+                  <FaSpinner className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <FaPlus aria-hidden="true" />
+                )}
+                Inscrever
+              </button>
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-slate-400">
+              Nenhum jogador livre para inscrever.{' '}
+              <Link to="/admin/players/create" className="text-lime-400 underline">
+                Cadastrar jogador
+              </Link>
+            </p>
+          )}
+
+          <div className="mt-5 flex flex-col gap-2 border-t border-slate-700 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-400">
+              {players.length < 2
+                ? 'São necessários pelo menos 2 jogadores para gerar o chaveamento.'
+                : `${players.length} jogadores prontos para o chaveamento.`}
+            </p>
             <button
-              onClick={handleAssignPlayer}
-              className={`${primaryButtonClasses} text-sm`}
-              disabled={assignLoading || !selectedGlobalPlayerId}
+              type="button"
+              onClick={handleGenerateBracket}
+              disabled={generating || players.length < 2}
+              className={`${button} bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:ring-emerald-400`}
             >
-              {assignLoading ? (
-                <FaSpinner className="animate-spin mr-2 h-4 w-4" />
+              {generating ? (
+                <FaSpinner className="animate-spin" aria-hidden="true" />
               ) : (
-                <FaPlus className="mr-2 h-4 w-4" />
+                <FaSitemap aria-hidden="true" />
               )}
-              Adicionar
+              {generating ? 'Gerando...' : 'Gerar chaveamento'}
             </button>
           </div>
-        ) : (
-          <p className="text-slate-400">
-            Nenhum jogador global disponível. Crie jogadores na{' '}
-            <Link
-              to="/admin/players/create"
-              className="text-lime-400 hover:text-lime-300 underline"
-            >
-              página de criação de jogadores
-            </Link>
-            .
-          </p>
-        )}
-      </div>
+        </section>
+      )}
 
-      <div className={`${cardBaseClasses} mb-8`}>
-        <h2 className="text-xl font-semibold mb-4 text-slate-100">
-          Jogadores Inscritos ({players.length})
+      <section className={card} aria-labelledby="players-title">
+        <h2 id="players-title" className="text-lg font-semibold text-slate-100">
+          Jogadores inscritos ({players.length})
         </h2>
         {players.length > 0 ? (
-          <ul className="list-disc list-inside pl-5 space-y-1 text-slate-300">
+          <ul className="mt-4 flex flex-wrap gap-2">
             {players.map((p) => (
-              <li key={p.id} className="text-sm">
-                {p.name || p.PlayerName}{' '}
-                {p.nickname || p.Nickname ? `(${p.nickname || p.Nickname})` : ''} - ID: {p.id}
+              <li key={p.id}>
+                <Link
+                  to={`/players/${p.id}`}
+                  className="inline-flex min-h-9 items-center rounded-full border border-slate-600 bg-slate-900/50 px-3 text-sm text-slate-200 hover:border-lime-500 hover:text-lime-300"
+                >
+                  {playerName(p)}
+                  {p.nickname || p.Nickname ? (
+                    <span className="ml-1 text-slate-400">({p.nickname || p.Nickname})</span>
+                  ) : null}
+                </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-slate-400">Nenhum jogador inscrito.</p>
+          <p className="mt-3 text-sm text-slate-400">Nenhum jogador inscrito.</p>
         )}
-      </div>
+      </section>
 
-      <div className={cardBaseClasses}>
-        <h2 className="text-xl font-semibold mb-4 text-slate-100">Partidas e Resultados</h2>
-        {bracketState && bracketState.matches && Object.keys(bracketState.matches).length > 0 ? (
-          <ul className="divide-y divide-slate-700">
-            {Object.entries(bracketState.matches)
-              .sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10))
-              .map(([matchKey, match]) => {
-                const [first, second] = match.players || [];
-                const ready = Boolean(first?.db_id && second?.db_id);
-                const hasScore = Array.isArray(match.score) && match.score[0] != null;
-                return (
-                  <li
-                    key={matchKey}
-                    className="py-3 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-slate-100">
-                        #{matchKey} · {match.roundName || 'Rodada'}: {first?.name || 'A definir'} vs{' '}
-                        {second?.name || 'A definir'}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        {hasScore ? `Placar: ${match.score[0]} x ${match.score[1]}` : 'Pendente'}
-                      </p>
-                    </div>
-                    {ready ? (
-                      <Link
-                        to={`/admin/tournaments/${tournamentId}/matches/${matchKey}/score`}
-                        className="text-sm font-semibold text-lime-400 hover:text-lime-300"
-                      >
-                        {hasScore ? 'Editar placar' : 'Lançar placar'}
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-slate-500">Aguardando jogadores</span>
-                    )}
-                  </li>
-                );
-              })}
-          </ul>
-        ) : tournament.status !== 'Pendente' ? (
-          <p className="text-slate-400">
-            Chaveamento ainda não gerado ou não disponível para este status.
+      <section className={card} aria-labelledby="matches-title">
+        <h2 id="matches-title" className="text-lg font-semibold text-slate-100">
+          Partidas e resultados
+        </h2>
+        {groups.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-400">
+            {pending
+              ? 'Gere o chaveamento para ver as partidas.'
+              : 'Este torneio não tem chaveamento.'}
           </p>
         ) : (
-          <p className="text-slate-400">Gere o chaveamento para visualizar as partidas.</p>
+          <div className="mt-2 divide-y divide-slate-700/70">
+            {groups.map((group) => (
+              <div key={`${group.bracket}-${group.round}`} className="py-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-lime-400">
+                  {isDouble && group.bracket !== 'GF' ? `${BRACKET_LABELS[group.bracket]} · ` : ''}
+                  {group.round.replace(/^(WB|LB) /, '')}
+                </h3>
+                <ul className="divide-y divide-slate-700/50">
+                  {group.items.map(([key, match]) => (
+                    <MatchRow key={key} matchKey={key} match={match} tournamentId={tournamentId} />
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };

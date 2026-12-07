@@ -17,6 +17,7 @@ const PaginatedTable = ({
   onPageChange,
   actions,
   emptyMessage = 'Nenhum registro encontrado.',
+  emptyDescription = 'Verifique os filtros aplicados ou tente novamente mais tarde.',
   tableClassName = '',
   headerClassName = '',
   rowClassName = '',
@@ -55,7 +56,7 @@ const PaginatedTable = ({
           <EmptyState
             iconName={SearchX}
             title={emptyMessage}
-            message="Verifique os filtros aplicados ou tente novamente mais tarde."
+            message={emptyDescription}
             iconClassName="w-12 h-12 text-gray-500"
           />
         </div>
@@ -101,7 +102,7 @@ const PaginatedTable = ({
                       <EmptyState
                         iconName={SearchX}
                         title={emptyMessage}
-                        message="Verifique os filtros aplicados ou tente novamente mais tarde."
+                        message={emptyDescription}
                         iconClassName="w-12 h-12 text-gray-500"
                       />
                     </td>

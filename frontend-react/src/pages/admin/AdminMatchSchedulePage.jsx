@@ -1,47 +1,69 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FaCalendarAlt, FaSave, FaSearch, FaSpinner } from 'react-icons/fa';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FaCalendarAlt, FaCheck, FaSave, FaSpinner } from 'react-icons/fa';
+import LoadingSpinner from '../../components/ui/loading/LoadingSpinner';
+import PageHeader from '../../components/ui/page/PageHeader';
 import { useMessage } from '../../context/MessageContext';
 import { useTournament } from '../../context/TournamentContext';
 import api, { getTournamentState } from '../../services/api';
-import LoadingSpinner from '../../components/ui/loading/LoadingSpinner'; // Import LoadingSpinner
-import PageHeader from '../../components/ui/page/PageHeader'; // For consistent page titles
+
+/** ISO (UTC) para o valor de um <input type="datetime-local"> no fuso local. */
+const toLocalInput = (iso) => {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+};
+
+const formatWhen = (iso) =>
+  new Date(iso).toLocaleString('pt-BR', {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+const isReal = (p) => p && p.db_id != null;
 
 /**
- * Página de Gerenciamento de Agendamento de Partidas (Admin)
- * Permite visualizar, editar e salvar datas/horários das partidas de um torneio.
- * Integração: PATCH /api/tournaments/:tournamentId/matches/:matchId/schedule
+ * Agenda das partidas de um torneio: só as que já têm os dois jogadores e
+ * ainda não foram jogadas. Grava em PATCH /matches/:id/schedule.
  */
 const AdminMatchSchedulePage = () => {
   const { tournaments, currentTournament } = useTournament();
-  // Começa no torneio selecionado no cabeçalho; o admin pode trocar aqui.
+  const { showError, showSuccess } = useMessage();
   const [selectedId, setSelectedId] = useState('');
   const tournamentId = String(selectedId || currentTournament?.id || '');
-  const tournamentOptions = Array.isArray(tournaments) ? tournaments : [];
-  const [matches, setMatches] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const { showError, showSuccess } = useMessage();
+  const options = (Array.isArray(tournaments) ? tournaments : []).filter(
+    (t) => t.status !== 'Cancelado'
+  );
 
-  // Busca partidas do torneio selecionado
+  const [matches, setMatches] = useState([]);
+  const [drafts, setDrafts] = useState({});
+  const [savingKey, setSavingKey] = useState(null);
+  const [loading, setLoading] = useState(false);
+
   const fetchMatches = useCallback(async () => {
-    if (!tournamentId.trim()) {
-      setMatches([]);
-      return;
-    }
+    if (!tournamentId) return;
     setLoading(true);
     try {
       const state = await getTournamentState(tournamentId);
-      const matchesArr = Object.entries(state?.matches || {}).map(
-        ([matchIdFromKey, matchData]) => ({
-          ...matchData,
-          matchId: matchData.id || matchIdFromKey,
-          schedule: matchData.dateTime || '',
-        })
-      );
-      setMatches(matchesArr);
-      if (matchesArr.length === 0) {
-        showError('Nenhuma partida encontrada para este torneio.');
-      }
+      const list = Object.entries(state?.matches || {})
+        .map(([key, m]) => ({ ...m, key }))
+        .filter(
+          (m) =>
+            !m.skipped &&
+            m.winner !== 0 &&
+            m.winner !== 1 &&
+            isReal(m.players?.[0]) &&
+            isReal(m.players?.[1])
+        )
+        .sort((a, b) => Number(a.key) - Number(b.key));
+      setMatches(list);
+      setDrafts(Object.fromEntries(list.map((m) => [m.key, toLocalInput(m.schedule)])));
     } catch (err) {
       showError(`Erro ao carregar partidas: ${err.response?.data?.message || err.message}`);
       setMatches([]);
@@ -50,191 +72,138 @@ const AdminMatchSchedulePage = () => {
     }
   }, [tournamentId, showError]);
 
-  // Handler para atualizar agendamento de uma partida
-  const handleScheduleChange = (matchId, newSchedule) => {
-    setMatches((prev) =>
-      prev.map((m) => (m.matchId === matchId ? { ...m, schedule: newSchedule } : m))
-    );
-  };
-
-  // Salva agendamento no backend
-  const saveSchedule = async (matchId, schedule) => {
-    if (!schedule) {
-      showError('Por favor, selecione uma data e horário.');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await api.patch(`/api/tournaments/${tournamentId}/matches/${matchId}/schedule`, { schedule });
-      showSuccess('Agendamento salvo com sucesso!');
-    } catch (err) {
-      showError(`Erro ao salvar agendamento: ${err.response?.data?.message || err.message}`);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // Busca partidas ao selecionar torneio
   useEffect(() => {
-    if (tournamentId.trim()) {
-      fetchMatches();
-    } else {
-      setMatches([]);
-    }
-  }, [tournamentId, fetchMatches]);
+    fetchMatches();
+  }, [fetchMatches]);
 
-  const cardBaseClasses = 'bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700';
-  const inputBaseClasses =
-    'block w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-md text-sm shadow-sm placeholder-slate-400 focus:outline-none focus:border-lime-500 focus:ring-1 focus:ring-lime-500 text-slate-100';
-  const labelClasses = 'block text-sm font-medium text-slate-300 mb-1';
-  const buttonBaseClasses =
-    'inline-flex items-center justify-center px-4 py-2 rounded-md font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed';
-  const primaryButtonClasses = `${buttonBaseClasses} bg-lime-600 hover:bg-lime-700 text-white focus:ring-lime-500`;
-  const successButtonClasses = `${buttonBaseClasses} bg-emerald-600 hover:bg-emerald-700 text-white focus:ring-emerald-500`;
+  const save = async (match) => {
+    const value = drafts[match.key];
+    if (!value) return;
+    setSavingKey(match.key);
+    try {
+      const iso = new Date(value).toISOString();
+      await api.patch(`/api/tournaments/${tournamentId}/matches/${match.key}/schedule`, {
+        schedule: iso,
+      });
+      setMatches((prev) => prev.map((m) => (m.key === match.key ? { ...m, schedule: iso } : m)));
+      showSuccess('Partida agendada.');
+    } catch (err) {
+      showError(`Erro ao agendar: ${err.response?.data?.message || err.message}`);
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  const scheduledCount = useMemo(() => matches.filter((m) => m.schedule).length, [matches]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      <PageHeader title="Agendamento de Partidas" icon={FaCalendarAlt} iconColor="text-lime-400" />
+    <div className="mx-auto w-full max-w-5xl">
+      <PageHeader
+        title="Agenda de partidas"
+        icon={FaCalendarAlt}
+        description="Defina dia e hora das partidas que já têm os dois jogadores."
+      />
 
-      <div className={`${cardBaseClasses} mb-6`}>
-        <div className="flex flex-col md:flex-row gap-4 items-end">
-          <div className="flex-1">
-            <label htmlFor="tournament-id" className={labelClasses}>
-              Torneio
-            </label>
-            <select
-              id="tournament-id"
-              className={inputBaseClasses}
-              value={tournamentId}
-              onChange={(e) => setSelectedId(e.target.value)}
-            >
-              <option value="" disabled>
-                {tournamentOptions.length ? 'Selecione um torneio' : 'Nenhum torneio cadastrado'}
-              </option>
-              {tournamentOptions.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button
-            className={`${primaryButtonClasses} w-full md:w-auto`}
-            onClick={fetchMatches}
-            disabled={loading || !tournamentId.trim()}
-          >
-            {loading && !saving ? ( // Show loading only if not also saving
-              <>
-                <FaSpinner className="animate-spin mr-2 h-4 w-4" />
-                Carregando...
-              </>
-            ) : (
-              <>
-                <FaSearch className="mr-2 h-4 w-4" />
-                Buscar Partidas
-              </>
-            )}
-          </button>
-        </div>
+      <div className="mb-6 rounded-2xl border border-slate-700 bg-slate-800/70 p-4 sm:p-5">
+        <label htmlFor="schedule-tournament" className="block text-sm font-medium text-slate-300">
+          Torneio
+        </label>
+        <select
+          id="schedule-tournament"
+          className="mt-1 min-h-11 w-full rounded-lg border border-slate-600 bg-slate-700 px-3 text-sm text-slate-100 focus:border-lime-500 focus:outline-none focus:ring-2 focus:ring-lime-500"
+          value={tournamentId}
+          onChange={(e) => setSelectedId(e.target.value)}
+        >
+          <option value="" disabled>
+            {options.length ? 'Selecione um torneio' : 'Nenhum torneio cadastrado'}
+          </option>
+          {options.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} · {t.status}
+            </option>
+          ))}
+        </select>
       </div>
 
-      {loading &&
-        !saving && ( // Show main loading only if not saving individual items
-          <div className={`${cardBaseClasses} p-8 text-center`}>
-            <LoadingSpinner size="lg" message="Carregando partidas do torneio..." />
+      <section className="rounded-2xl border border-slate-700 bg-slate-800/60">
+        {!tournamentId ? (
+          <p className="px-6 py-14 text-center text-slate-400">
+            Selecione um torneio para agendar as partidas.
+          </p>
+        ) : loading ? (
+          <div className="py-14">
+            <LoadingSpinner message="Carregando partidas..." />
           </div>
-        )}
-
-      {!loading && matches.length > 0 && (
-        <div className={`${cardBaseClasses} overflow-hidden`}>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-700">
-              <thead className="bg-slate-700/50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Partida ID
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Jogadores
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Rodada
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Agendamento (Data e Hora)
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-300 uppercase tracking-wider">
-                    Ação
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-slate-800 divide-y divide-slate-700">
-                {matches.map((match) => (
-                  <tr key={match.matchId} className="hover:bg-slate-700/50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-100">
-                      {match.matchId}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-300">
-                      {(match.players || []).map((p) => p?.name || 'A definir').join(' vs ')}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-300">
-                      {match.roundName || match.round || 'N/A'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+        ) : matches.length === 0 ? (
+          <p className="px-6 py-14 text-center text-slate-400">
+            Nenhuma partida pronta para agendar. Elas aparecem quando os dois jogadores estão
+            definidos.
+          </p>
+        ) : (
+          <>
+            <p className="border-b border-slate-700 px-4 py-3 text-sm text-slate-400 sm:px-6">
+              {scheduledCount} de {matches.length} partidas agendadas
+            </p>
+            <ul className="divide-y divide-slate-700">
+              {matches.map((match) => {
+                const [a, b] = match.players;
+                const draft = drafts[match.key] || '';
+                const unchanged = draft === toLocalInput(match.schedule);
+                const saving = savingKey === match.key;
+                return (
+                  <li
+                    key={match.key}
+                    className="grid gap-3 p-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                  >
+                    <div className="min-w-0">
+                      <p className="break-words font-medium text-slate-100">
+                        {a.name} <span className="text-slate-500">vs</span> {b.name}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        #{match.key} · {match.roundName}
+                        {match.schedule ? (
+                          <span className="ml-2 inline-flex items-center gap-1 text-green-300">
+                            <FaCheck aria-hidden="true" /> {formatWhen(match.schedule)}
+                          </span>
+                        ) : (
+                          <span className="ml-2 text-amber-300">sem data</span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <label className="sr-only" htmlFor={`when-${match.key}`}>
+                        Data e hora da partida {match.key}
+                      </label>
                       <input
+                        id={`when-${match.key}`}
                         type="datetime-local"
-                        className={`${inputBaseClasses} max-w-xs`}
-                        value={match.schedule || ''}
-                        onChange={(e) => handleScheduleChange(match.matchId, e.target.value)}
+                        value={draft}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({ ...prev, [match.key]: e.target.value }))
+                        }
+                        className="min-h-11 min-w-0 rounded-lg border border-slate-600 bg-slate-700 px-3 text-sm text-slate-100 [color-scheme:dark] focus:border-lime-500 focus:outline-none focus:ring-2 focus:ring-lime-500"
                       />
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
                       <button
-                        className={`${successButtonClasses} text-xs py-1.5 px-3`}
-                        disabled={saving || !match.schedule}
-                        onClick={() => saveSchedule(match.matchId, match.schedule)}
+                        type="button"
+                        onClick={() => save(match)}
+                        disabled={!draft || unchanged || saving}
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
                       >
                         {saving ? (
-                          <>
-                            <FaSpinner className="animate-spin mr-1 h-3 w-3" />
-                            Salvando...
-                          </>
+                          <FaSpinner className="animate-spin" aria-hidden="true" />
                         ) : (
-                          <>
-                            <FaSave className="mr-1 h-3 w-3" />
-                            Salvar
-                          </>
+                          <FaSave aria-hidden="true" />
                         )}
+                        Salvar
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {!loading && matches.length === 0 && tournamentId.trim() && (
-        <div className={`${cardBaseClasses} p-8 text-center`}>
-          <p className="text-slate-400 text-lg">
-            Nenhuma partida encontrada para o torneio &ldquo;{tournamentId}&rdquo;.
-          </p>
-          <p className="text-slate-500 mt-2">
-            Verifique se o ID do torneio está correto e se as partidas foram geradas.
-          </p>
-        </div>
-      )}
-
-      {!loading && !tournamentId.trim() && (
-        <div className={`${cardBaseClasses} p-8 text-center`}>
-          <FaCalendarAlt className="mx-auto text-6xl text-slate-500 mb-4" />
-          <p className="text-slate-400 text-lg">
-            Selecione um torneio para visualizar e agendar suas partidas.
-          </p>
-        </div>
-      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </section>
     </div>
   );
 };

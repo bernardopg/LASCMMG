@@ -14,6 +14,8 @@ import {
   UserCog,
   Users,
   X,
+  FileText,
+  History,
 } from 'lucide-react';
 import { useEffect } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -32,6 +34,8 @@ const ADMIN_ITEMS = [
   { label: 'Torneios', icon: Trophy, path: '/admin/tournaments' },
   { label: 'Jogadores', icon: Users, path: '/admin/players' },
   { label: 'Agenda', icon: CalendarClock, path: '/admin/match-schedule' },
+  { label: 'Relatórios', icon: FileText, path: '/admin/reports' },
+  { label: 'Atividades', icon: History, path: '/admin/activity-log' },
   { label: 'Usuários', icon: UserCog, path: '/admin/users' },
   { label: 'Segurança', icon: Shield, path: '/admin/security' },
   { label: 'Lixeira', icon: Trash2, path: '/admin/trash' },

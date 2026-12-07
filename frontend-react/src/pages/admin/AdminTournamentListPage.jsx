@@ -12,6 +12,7 @@ import {
 } from 'react-icons/fa'; // Added FaTrophy
 import { Link } from 'react-router-dom';
 import { useMessage } from '../../context/MessageContext';
+import { useConfirm } from '../../components/ui/feedback/ConfirmDialog';
 import LoadingSpinner from '../../components/ui/loading/LoadingSpinner'; // Import LoadingSpinner
 import PageHeader from '../../components/ui/page/PageHeader'; // For consistent page titles
 import {
@@ -24,7 +25,8 @@ import { formatBracketType } from '../../utils/tournamentLabels';
 const AdminTournamentListPage = () => {
   const [tournaments, setTournaments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { showError, showSuccess, showInfo: _showInfo } = useMessage();
+  const { showError, showSuccess } = useMessage();
+  const [confirm, confirmDialog] = useConfirm();
 
   const [actionLoading, setActionLoading] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -53,23 +55,23 @@ const AdminTournamentListPage = () => {
   }, [fetchTournaments, currentPage]);
 
   const handleDeleteTournament = async (tournamentId, tournamentName) => {
-    if (
-      window.confirm(
-        `Tem certeza que deseja excluir o torneio "${tournamentName}"? Esta ação pode ser irreversível dependendo da configuração.`
-      )
-    ) {
-      setActionLoading(tournamentId);
-      try {
-        await deleteTournamentAdmin(tournamentId);
-        showSuccess(`Torneio "${tournamentName}" excluído com sucesso.`);
-        fetchTournaments(currentPage);
-      } catch (error) {
-        showError(
-          `Erro ao excluir torneio: ${error.response?.data?.message || error.message || 'Erro desconhecido'}`
-        );
-      } finally {
-        setActionLoading(null);
-      }
+    const ok = await confirm({
+      title: 'Enviar torneio para a lixeira?',
+      message: `"${tournamentName}" fica cancelado e pode ser restaurado pela Lixeira.`,
+      confirmLabel: 'Enviar para a lixeira',
+    });
+    if (!ok) return;
+    setActionLoading(tournamentId);
+    try {
+      await deleteTournamentAdmin(tournamentId);
+      showSuccess(`Torneio "${tournamentName}" enviado para a lixeira.`);
+      fetchTournaments(currentPage);
+    } catch (error) {
+      showError(
+        `Erro ao excluir torneio: ${error.response?.data?.message || error.message || 'Erro desconhecido'}`
+      );
+    } finally {
+      setActionLoading(null);
     }
   };
 
@@ -172,6 +174,7 @@ const AdminTournamentListPage = () => {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
+      {confirmDialog}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">
         <PageHeader
           title="Gerenciar Torneios"

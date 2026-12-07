@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import TournamentForm from '../../components/admin/TournamentForm';
+import { TournamentForm } from '../../components/features/admin';
 import { getTournamentDetails, updateTournamentAdmin } from '../../services/api';
 import { useMessage } from '../../context/MessageContext';
 import { FaSpinner, FaEdit, FaExclamationTriangle } from 'react-icons/fa'; // Added FaEdit, FaExclamationTriangle

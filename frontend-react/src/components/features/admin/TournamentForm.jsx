@@ -9,18 +9,13 @@ const TournamentSchema = Yup.object().shape({
     .min(3, 'Nome muito curto! Mínimo de 3 caracteres.')
     .max(100, 'Nome muito longo! Máximo de 100 caracteres.')
     .required('Nome do torneio é obrigatório'),
-  date: Yup.date()
-    .required('Data é obrigatória')
-    .min(new Date(new Date().setHours(0, 0, 0, 0)), 'Data não pode ser no passado'),
+  date: Yup.date().required('Data é obrigatória'),
   description: Yup.string()
     .max(1000, 'Descrição muito longa! Máximo de 1000 caracteres.')
     .nullable(),
   bracket_type: Yup.string()
     .required('Tipo de chaveamento é obrigatório')
-    .oneOf(
-      ['single-elimination', 'double-elimination', 'round-robin'],
-      'Tipo de chaveamento inválido'
-    ),
+    .oneOf(['single-elimination', 'double-elimination'], 'Tipo de chaveamento inválido'),
   numPlayersExpected: Yup.number()
     .min(2, 'Mínimo de 2 jogadores')
     .integer('Deve ser um número inteiro')
@@ -83,45 +78,23 @@ const TournamentForm = memo(({ initialValues, onSubmit, isEditing = false, onCan
     [onSubmit]
   );
 
-  const getBracketTypeLabel = (value) => {
-    const labels = {
-      'single-elimination': 'Eliminatória Simples',
-      'double-elimination': 'Dupla Eliminação',
-      'round-robin': 'Todos contra Todos (Round Robin)',
-    };
-    return labels[value] || value;
-  };
-
-  const getStatusLabel = (value) => {
-    const labels = {
-      Pendente: 'Pendente',
-      'Em Andamento': 'Em Andamento',
-      Concluído: 'Concluído',
-      Cancelado: 'Cancelado',
-    };
-    return labels[value] || value;
-  };
+  // Depois que o chaveamento existe, formato e número de vagas ficam fixos, e
+  // "Em Andamento"/"Concluído" só mudam pelo próprio chaveamento.
+  const startedStatus = isEditing ? processedInitialValues.status : 'Pendente';
+  const bracketLocked = isEditing && startedStatus !== 'Pendente';
+  const statusOptions = bracketLocked
+    ? [startedStatus, 'Cancelado'].filter((v, i, a) => a.indexOf(v) === i)
+    : ['Pendente', 'Cancelado'];
 
   return (
-    <div className="bg-slate-900 rounded-xl shadow-lg p-6">
-      <div className="mb-6">
-        <h2 className="text-2xl font-semibold text-slate-100">
-          {isEditing ? 'Editar Torneio' : 'Criar Novo Torneio'}
-        </h2>
-        <p className="text-sm text-slate-400 mt-1">
-          {isEditing
-            ? 'Atualize as informações do torneio abaixo'
-            : 'Preencha as informações para criar um novo torneio'}
-        </p>
-      </div>
-
+    <div>
       <Formik
         initialValues={processedInitialValues}
         validationSchema={TournamentSchema}
         onSubmit={handleSubmit}
         enableReinitialize
       >
-        {({ isSubmitting, dirty, isValid, errors, touched, values }) => {
+        {({ isSubmitting, dirty, isValid, errors, touched }) => {
           const inputBaseClasses =
             'block w-full mt-1 px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-sm shadow-sm placeholder-slate-400 text-slate-100 focus:outline-none focus:border-lime-500 focus:ring-2 focus:ring-lime-500/20 transition-colors duration-200';
           const inputErrorClasses = 'border-red-500 focus:border-red-500 focus:ring-red-500/20';
@@ -185,11 +158,17 @@ const TournamentForm = memo(({ initialValues, onSubmit, isEditing = false, onCan
                     name="bracket_type"
                     id="bracket_type"
                     className={getFieldClassName('bracket_type')}
+                    disabled={bracketLocked}
+                    aria-describedby={bracketLocked ? 'bracket-locked-hint' : undefined}
                   >
-                    <option value="single-elimination">Eliminatória Simples</option>
-                    <option value="double-elimination">Dupla Eliminação</option>
-                    <option value="round-robin">Todos contra Todos (Round Robin)</option>
+                    <option value="single-elimination">Eliminação simples</option>
+                    <option value="double-elimination">Dupla eliminação</option>
                   </Field>
+                  {bracketLocked && (
+                    <p id="bracket-locked-hint" className="mt-1 text-xs text-slate-400">
+                      O chaveamento já foi gerado: o formato não muda mais.
+                    </p>
+                  )}
                   <ErrorMessage
                     name="bracket_type"
                     component="div"
@@ -208,6 +187,7 @@ const TournamentForm = memo(({ initialValues, onSubmit, isEditing = false, onCan
                     id="numPlayersExpected"
                     placeholder="Ex: 32"
                     min="2"
+                    disabled={bracketLocked}
                     className={getFieldClassName('numPlayersExpected')}
                   />
                   <ErrorMessage
@@ -217,24 +197,27 @@ const TournamentForm = memo(({ initialValues, onSubmit, isEditing = false, onCan
                   />
                 </div>
 
-                {/* Status do Torneio */}
-                <div>
-                  <label htmlFor="status" className={labelClasses}>
-                    Status do Torneio *
-                  </label>
-                  <Field
-                    as="select"
-                    name="status"
-                    id="status"
-                    className={getFieldClassName('status')}
-                  >
-                    <option value="Pendente">Pendente</option>
-                    <option value="Em Andamento">Em Andamento</option>
-                    <option value="Concluído">Concluído</option>
-                    <option value="Cancelado">Cancelado</option>
-                  </Field>
-                  <ErrorMessage name="status" component="div" className={errorMessageClasses} />
-                </div>
+                {/* Status: só aparece na edição. Um torneio novo começa pendente. */}
+                {isEditing && (
+                  <div>
+                    <label htmlFor="status" className={labelClasses}>
+                      Status do Torneio *
+                    </label>
+                    <Field
+                      as="select"
+                      name="status"
+                      id="status"
+                      className={getFieldClassName('status')}
+                    >
+                      {statusOptions.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </Field>
+                    <ErrorMessage name="status" component="div" className={errorMessageClasses} />
+                  </div>
+                )}
 
                 {/* Taxa de Inscrição */}
                 <div>
@@ -285,39 +268,13 @@ const TournamentForm = memo(({ initialValues, onSubmit, isEditing = false, onCan
                 <ErrorMessage name="rules" component="div" className={errorMessageClasses} />
               </div>
 
-              {/* Preview Card */}
-              {values.name && (
-                <div className="mt-6 p-4 bg-slate-800 rounded-lg border border-slate-700">
-                  <h3 className="text-sm font-medium text-slate-200 mb-2">Preview do Torneio:</h3>
-                  <div className="text-sm text-slate-400 space-y-1">
-                    <p>
-                      <span className="text-slate-300 font-medium">Nome:</span> {values.name}
-                    </p>
-                    {values.date && (
-                      <p>
-                        <span className="text-slate-300 font-medium">Data:</span>{' '}
-                        {new Date(values.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
-                      </p>
-                    )}
-                    <p>
-                      <span className="text-slate-300 font-medium">Chaveamento:</span>{' '}
-                      {getBracketTypeLabel(values.bracket_type)}
-                    </p>
-                    <p>
-                      <span className="text-slate-300 font-medium">Status:</span>{' '}
-                      {getStatusLabel(values.status)}
-                    </p>
-                  </div>
-                </div>
-              )}
-
               {/* Buttons */}
               <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-slate-700">
                 <button
                   type="button"
                   onClick={handleCancel}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-lg font-medium text-sm bg-slate-600 hover:bg-slate-500 text-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+                  className="min-h-11 px-4 py-2 rounded-lg font-medium text-sm bg-slate-600 hover:bg-slate-500 text-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                 >
                   <FaTimes className="mr-2 h-4 w-4" />
                   Cancelar
@@ -325,7 +282,7 @@ const TournamentForm = memo(({ initialValues, onSubmit, isEditing = false, onCan
                 <button
                   type="submit"
                   disabled={isSubmitting || !dirty || !isValid}
-                  className="px-4 py-2 rounded-lg font-medium text-sm bg-lime-600 hover:bg-lime-700 text-white focus:outline-none focus:ring-2 focus:ring-lime-500 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[140px]"
+                  className="min-h-11 px-4 py-2 rounded-lg font-medium text-sm bg-lime-600 hover:bg-lime-700 text-white focus:outline-none focus:ring-2 focus:ring-lime-500 focus:ring-offset-2 focus:ring-offset-slate-900 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[140px]"
                 >
                   <FaSave className="mr-2 h-4 w-4" />
                   {isSubmitting

@@ -432,10 +432,6 @@ const ImportModal = ({ isOpen, onClose, onImport }) => {
                   <strong>CSV:</strong> Arquivo com cabeçalhos
                   (name,nickname,email,gender,skill_level)
                 </li>
-                <li>
-                  <strong>Excel:</strong> Planilha com colunas Name, Nickname, Email, Gender, Skill
-                  Level
-                </li>
               </ul>
             </div>
 
@@ -483,7 +479,7 @@ const ImportModal = ({ isOpen, onClose, onImport }) => {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".json,.csv,.xlsx,.xls"
+              accept=".json,.csv"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -842,6 +838,8 @@ const PlayersPage = () => {
       if (!refreshing) setLoading(true);
 
       const response = await getAdminPlayers({
+        // A API devolve 10 por padrão; a lista desta página filtra no navegador.
+        limit: 100,
         search: debouncedSearchTerm,
         gender: filterGender,
         skill_level: filterSkill,
@@ -1029,7 +1027,10 @@ const PlayersPage = () => {
         }
       } catch (error) {
         console.error('Erro ao importar jogadores:', error);
-        showMessage('Erro ao importar jogadores', 'error');
+        showMessage(
+          `Erro ao importar jogadores: ${error.response?.data?.message || error.message}`,
+          'error'
+        );
       }
     },
     [loadPlayers, showMessage]
@@ -1450,8 +1451,8 @@ const PlayersPage = () => {
               setShowDeleteConfirm(false);
               setPlayerToDelete(null);
             }}
-            title="Confirmar Exclusão"
-            message={`Tem certeza que deseja excluir o jogador "${playerToDelete?.name}"? Esta ação não pode ser desfeita.`}
+            title="Enviar para a lixeira?"
+            message={`"${playerToDelete?.name}" vai para a lixeira e pode ser restaurado depois.`}
             onConfirm={confirmDeletePlayer}
             confirmText="Excluir"
             confirmType="danger"
@@ -1463,7 +1464,7 @@ const PlayersPage = () => {
             isOpen={showBulkDeleteConfirm}
             onClose={() => setShowBulkDeleteConfirm(false)}
             title="Confirmar Exclusão em Lote"
-            message={`Tem certeza que deseja excluir ${selectedPlayers.length} jogador(es) selecionado(s)? Esta ação não pode ser desfeita.`}
+            message={`${selectedPlayers.length} jogador(es) vão para a lixeira e podem ser restaurados depois.`}
             onConfirm={confirmBulkDelete}
             confirmText={`Excluir ${selectedPlayers.length} Jogador(es)`}
             confirmType="danger"

@@ -14,13 +14,12 @@ import {
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useMessage } from '../../context/MessageContext';
-// Import getSystemStats and remove direct axios import
 import LoadingSpinner from '../../components/ui/loading/LoadingSpinner'; // Import LoadingSpinner
 import PageHeader from '../../components/ui/page/PageHeader'; // For consistent page titles
 import {
   getAdminPlayers,
   getAdminScores,
-  getSystemStats,
+  getLeagueSummary,
   getTournaments,
 } from '../../services/api';
 
@@ -115,8 +114,7 @@ const Dashboard = () => {
   const fetchSystemStats = useCallback(async () => {
     // Now uses the centralized API service
     try {
-      const response = await getSystemStats();
-      return response?.success ? response.stats : null;
+      return await getLeagueSummary();
     } catch (error) {
       console.warn('System stats not available:', error.message);
       // showError('Falha ao buscar estatísticas do sistema.'); // Optional: notify user
@@ -193,11 +191,13 @@ const Dashboard = () => {
       ]);
 
       if (statsDataResult.status === 'fulfilled' && statsDataResult.value) {
+        const summary = statsDataResult.value;
         setStats({
-          totalPlayers: statsDataResult.value.entities?.players || 0,
-          totalMatches: statsDataResult.value.entities?.scores || 0,
-          pendingMatches: statsDataResult.value.matches?.pending || 0, // Assuming stats endpoint provides this
-          totalTournaments: statsDataResult.value.tournaments?.total || 0,
+          totalPlayers: summary.players || 0,
+          totalMatches: summary.matchesPlayed || 0,
+          pendingMatches: summary.pendingMatches || 0,
+          totalTournaments: summary.tournaments || 0,
+          activeTournaments: summary.activeTournaments || 0,
         });
       } else if (statsDataResult.status === 'rejected') {
         console.error('Failed to fetch system stats:', statsDataResult.reason);
@@ -338,8 +338,8 @@ const Dashboard = () => {
                   icon={FaClock}
                 />
                 <StatCard
-                  title="Torneios Ativos"
-                  value={stats?.totalTournaments || 0}
+                  title="Torneios em Andamento"
+                  value={stats?.activeTournaments || 0}
                   colorScheme="violet"
                   icon={FaTrophy}
                 />
