@@ -64,6 +64,9 @@ async function writeJsonFile(filePath, data) {
         randomize: true,
       },
       lockfilePath: `${filePath}.lock`, // Definir explicitamente o caminho do arquivo de bloqueio
+      // Sem isso o lock resolve o caminho real do arquivo e falha (ENOENT) na
+      // primeira gravação, quando o arquivo ainda não existe.
+      realpath: false,
     });
 
     // Escrever o arquivo agora que temos o bloqueio
