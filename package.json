@@ -27,7 +27,7 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@vitest/ui": "^5.1.2",
     "concurrently": "^9.1.2",
-    "eslint": "^9.27.0",
+    "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.5",
     "eslint-plugin-cypress": "^4.3.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
