@@ -28,9 +28,7 @@ async function getAllTournaments(options = {}) {
   };
 
   const effectiveOrderBy = Object.hasOwn(columnMap, orderBy) ? columnMap[orderBy] : 'date';
-  const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
-    ? order.toUpperCase()
-    : 'DESC';
+  const effectiveOrder = String(order).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
   let baseSql = `SELECT * FROM tournaments t`;
   let countBaseSql = 'SELECT COUNT(*) as total FROM tournaments t';
@@ -625,9 +623,7 @@ async function getTournamentsByStatus(statuses = [], options = {}) {
   };
 
   const effectiveOrderBy = Object.hasOwn(columnMap, orderBy) ? columnMap[orderBy] : 'date';
-  const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
-    ? order.toUpperCase()
-    : 'DESC';
+  const effectiveOrder = String(order).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
   let baseSql = `SELECT * FROM tournaments t WHERE status IN (${placeholders})`;
   let countBaseSql = `SELECT COUNT(*) as total FROM tournaments t WHERE status IN (${placeholders})`;
