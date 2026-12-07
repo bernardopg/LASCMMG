@@ -147,7 +147,10 @@ const TrashPage = () => {
             <p className="mt-1 text-sm text-slate-400">Itens excluídos aparecem aqui.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-700" aria-label="Itens na lixeira">
+          <ul
+            className="list-none pl-0 space-y-0 divide-y divide-slate-700"
+            aria-label="Itens na lixeira"
+          >
             {items.map((item) => {
               const type = TYPES[item.type] || { label: item.type, badge: 'text-slate-300' };
               const key = `${item.type}-${item.id}`;

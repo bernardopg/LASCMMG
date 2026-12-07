@@ -1,132 +1,53 @@
-# Security Policy
+# Segurança
 
-## Supported Versions
+## Versões com suporte
 
-The LASCMMG Tournament Management System is actively maintained. We provide security updates for the following versions:
+Só a versão atual do branch `main` recebe correções de segurança. Atualize sempre antes de reportar.
 
-| Version | Supported          | Notes                          |
-| ------- | ------------------ | ------------------------------ |
-| 1.x.x   | :white_check_mark: | Current stable release         |
-| < 1.0   | :x:                | No longer supported            |
+## Como reportar uma vulnerabilidade
 
-## Security Features
+**Não abra issue pública.** Use o reporte privado do GitHub:
 
-LASCMMG implements multiple layers of security protection:
+1. Abra a aba [Security](https://github.com/bernardopg/LASCMMG/security) do repositório.
+2. Clique em **Report a vulnerability**.
+3. Descreva o problema, os passos para reproduzir, o impacto e, se tiver, uma sugestão de correção.
 
-- **Authentication**: JWT-based authentication with refresh tokens
-- **Authorization**: Role-based access control (RBAC)
-- **CSRF Protection**: Redis-backed CSRF token validation
-- **Rate Limiting**: Configurable rate limits on all API endpoints
-- **Input Validation**: Server-side validation using Joi schemas
-- **XSS Protection**: XSS-clean middleware and CSP headers
-- **Audit Logging**: Immutable hash-chain audit trail
-- **Session Management**: Redis-based session tracking with inactivity timeout
-- **SQL Injection**: Parameterized queries via better-sqlite3
-- **Secure Headers**: Helmet.js with Content Security Policy
+O que esperar:
 
-## Reporting a Vulnerability
+- resposta inicial em até 7 dias;
+- atualização a cada avanço da análise;
+- correção priorizada pela gravidade, com crédito no aviso de segurança, se você quiser.
 
-We take security vulnerabilities seriously and appreciate responsible disclosure.
+## Proteções do sistema
 
-### How to Report
+| Área       | Como o LASCMMG se protege                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| Login      | Senhas com bcrypt; 5 erros bloqueiam a conta por 15 min; 10 tentativas por IP a cada 15 min |
+| Sessão     | JWT com expiração (24 h por padrão), renovação e encerramento após 30 min sem uso           |
+| Permissões | Papéis `admin` e `user` verificados em cada rota do backend                                 |
+| CSRF       | Token de cookie duplo em toda requisição que altera dados                                   |
+| Entrada    | Validação com Joi; consultas SQL parametrizadas; proteção contra poluição de protótipo      |
+| Cabeçalhos | Helmet com Content Security Policy restritiva, HSTS e bloqueio de iframes                   |
+| Abuso      | Limite de requisições por IP; honeypots que detectam robôs e bloqueiam o IP sozinhos        |
+| Uploads    | Só CSV e JSON, até 5 MB                                                                     |
+| Rastreio   | Log de auditoria com cadeia de hash e log de atividades de todos os administradores         |
+| Código     | CodeQL, `npm audit` e ESLint com regras de segurança a cada pull request                    |
 
-**Please DO NOT open public GitHub issues for security vulnerabilities.**
+## Boas práticas para quem instala
 
-Instead, report security issues via:
+- Defina `JWT_SECRET`, `COOKIE_SECRET` e `CSRF_SECRET` fixos, longos e diferentes entre si (`node scripts/generate-keys.js`). O servidor não sobe em produção sem `JWT_SECRET`.
+- Nunca envie o `.env` para o repositório; deixe-o com `chmod 600`.
+- Sirva o sistema só por HTTPS, atrás de um proxy reverso.
+- Mantenha `DATA_DIR`, `BACKUP_DIR` e `AUDIT_DIR` fora da pasta pública, com acesso só para o usuário do serviço.
+- Se usar Redis, ative senha e restrinja o acesso à rede interna.
+- Agende backups e teste uma restauração de vez em quando.
+- Acompanhe o **Log de atividades** e a **Visão geral de segurança** do painel.
 
-1. **Email**: Send details to the repository owner at `bernardopg` (via GitHub profile contact)
-2. **Subject Line**: Use "SECURITY: [Brief Description]"
-3. **Include**:
-   - Description of the vulnerability
-   - Steps to reproduce
-   - Potential impact
-   - Any suggested fixes (optional)
-   - Your contact information for follow-up
-
-### What to Expect
-
-- **Initial Response**: Within 48 hours of submission
-- **Status Updates**: Every 5-7 days until resolution
-- **Fix Timeline**:
-  - Critical vulnerabilities: 7 days
-  - High severity: 14 days
-  - Medium severity: 30 days
-  - Low severity: 60 days
-
-### After Reporting
-
-**Accepted Vulnerabilities**:
-
-- We will work on a fix and keep you updated
-- Credit will be given in release notes (unless you prefer to remain anonymous)
-- A security advisory will be published after the fix is released
-
-**Declined Reports**:
-
-- We will provide a detailed explanation
-- If we disagree with the severity assessment, we'll explain our reasoning
-- You're welcome to request clarification
-
-## Security Best Practices for Deployment
-
-When deploying LASCMMG in production:
-
-1. **Environment Variables**:
-   - Generate strong random secrets for `JWT_SECRET`, `COOKIE_SECRET`, and `CSRF_SECRET`
-   - Use at least 64 characters for secrets
-   - Never commit `.env` files to version control
-
-2. **Redis Security**:
-   - Enable Redis authentication
-   - Use TLS for Redis connections in production
-   - Restrict Redis network access
-
-3. **Database**:
-   - Regular backups (automated via included backup system)
-   - Restrict file system access to database files
-   - Enable WAL mode (already configured)
-
-4. **HTTPS**:
-   - Always use HTTPS in production
-   - Enable HSTS headers
-   - Use valid SSL/TLS certificates
-
-5. **Monitoring**:
-   - Review audit logs regularly
-   - Monitor failed login attempts
-   - Set up alerts for suspicious activity
-
-6. **Updates**:
-   - Keep dependencies up to date
-   - Run `npm audit` regularly
-   - Subscribe to security advisories
-
-## Security Testing
-
-We use multiple tools for security validation:
-
-- **Manual Security Audits**: Periodic code reviews
-- **Dependency Scanning**: `npm audit` in CI/CD
-- **Static Analysis**: ESLint with security plugins
-- **Custom Audit Script**: `npm run security-audit`
-
-To run security checks locally:
+## Verificações locais
 
 ```bash
-# Check for known vulnerabilities
-npm audit
-
-# Run custom security audit
-node scripts/security-audit.js
-
-# Review audit logs
-node scripts/audit-review.js
+npm audit                         # dependências com falhas conhecidas
+npm audit --prefix frontend-react
+node scripts/security-audit.js    # segredos expostos e padrões inseguros no código
+npx eslint .                      # inclui as regras de segurança
 ```
-
-## Acknowledgments
-
-We appreciate the security researchers and contributors who help keep LASCMMG secure. Contributors will be listed here upon request after vulnerability disclosure and resolution.
-
----
-
-**Last Updated**: October 2025
