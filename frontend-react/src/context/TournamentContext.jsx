@@ -47,18 +47,29 @@ export const TournamentProvider = ({ children }) => {
           const fetchedTournaments = response.data.tournaments || [];
           setTournaments(fetchedTournaments);
           applyFilters(fetchedTournaments, filterCriteria);
-          const savedTournamentId = localStorage.getItem('currentTournamentId');
-          if (savedTournamentId) {
-            const saved = fetchedTournaments.find((t) => t.id.toString() === savedTournamentId);
-            if (saved) {
-              setCurrentTournament(saved);
-            } else if (fetchedTournaments.length > 0) {
-              setCurrentTournament(fetchedTournaments[0]);
-              localStorage.setItem('currentTournamentId', fetchedTournaments[0].id.toString());
+          // Torneio salvo pelo usuário; sem ele, o primeiro em andamento,
+          // depois o primeiro pendente, depois o mais recente.
+          let savedTournamentId = null;
+          try {
+            savedTournamentId = localStorage.getItem('currentTournamentId');
+          } catch {
+            savedTournamentId = null;
+          }
+          const saved = savedTournamentId
+            ? fetchedTournaments.find((t) => t.id.toString() === savedTournamentId)
+            : null;
+          const fallback =
+            fetchedTournaments.find((t) => t.status === 'Em Andamento') ||
+            fetchedTournaments.find((t) => t.status === 'Pendente') ||
+            fetchedTournaments[0];
+          const chosen = saved || fallback;
+          if (chosen) {
+            setCurrentTournament(chosen);
+            try {
+              localStorage.setItem('currentTournamentId', chosen.id.toString());
+            } catch {
+              // Armazenamento indisponível (aba privada): a escolha vale só nesta sessão.
             }
-          } else if (fetchedTournaments.length > 0) {
-            setCurrentTournament(fetchedTournaments[0]);
-            localStorage.setItem('currentTournamentId', fetchedTournaments[0].id.toString());
           }
           return fetchedTournaments;
         } catch (err) {

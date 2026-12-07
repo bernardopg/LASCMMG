@@ -1,18 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  FaEnvelope,
-  FaGamepad,
-  FaPercentage,
-  FaStar,
-  FaTrophy,
-  FaUserCircle,
-  FaVenusMars,
-} from 'react-icons/fa';
+import { FaEnvelope, FaStar, FaTrophy, FaUserCircle, FaVenusMars } from 'react-icons/fa';
 import { Link, useParams } from 'react-router-dom';
 import LoadingSpinner from '../components/ui/loading/LoadingSpinner'; // Import LoadingSpinner
 import PageHeader from '../components/ui/page/PageHeader'; // For consistent page titles
 import { useMessage } from '../context/MessageContext';
-import { getPlayerDetails } from '../services/api';
+import { getPlayerDetails, getScores, getTournamentDetails } from '../services/api';
 
 const PlayerProfilePage = () => {
   const { id: playerId } = useParams();
@@ -20,6 +12,8 @@ const PlayerProfilePage = () => {
   const [player, setPlayer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [tournament, setTournament] = useState(null);
+  const [history, setHistory] = useState([]);
 
   const fetchPlayerData = useCallback(async () => {
     setLoading(true);
@@ -28,6 +22,31 @@ const PlayerProfilePage = () => {
       const data = await getPlayerDetails(playerId);
       if (data.success && data.player) {
         setPlayer(data.player);
+        const tournamentId = data.player.tournament_id;
+        if (tournamentId) {
+          // Placares do torneio do jogador; a API identifica os lados pelo nome.
+          const [details, scores] = await Promise.all([
+            getTournamentDetails(tournamentId).catch(() => null),
+            getScores(tournamentId).catch(() => null),
+          ]);
+          setTournament(details?.tournament || null);
+          const name = data.player.name;
+          setHistory(
+            (scores?.scores || [])
+              .filter((sc) => sc.player1_name === name || sc.player2_name === name)
+              .map((sc) => {
+                const first = sc.player1_name === name;
+                return {
+                  id: sc.id,
+                  round: sc.match_round || sc.round || 'Partida',
+                  opponent: first ? sc.player2_name : sc.player1_name,
+                  own: first ? sc.player1_score : sc.player2_score,
+                  theirs: first ? sc.player2_score : sc.player1_score,
+                  won: sc.winner_id === data.player.id,
+                };
+              })
+          );
+        }
       } else {
         setError('Jogador não encontrado ou dados inválidos.');
         showError(data.message || 'Jogador não encontrado.');
@@ -69,81 +88,108 @@ const PlayerProfilePage = () => {
     );
   }
 
-  const winRate =
-    player.games_played > 0 ? ((player.wins / player.games_played) * 100).toFixed(1) : '0.0';
-
-  const statCardClasses =
-    'p-4 sm:p-5 bg-slate-700/50 rounded-xl shadow-lg border border-slate-600/70';
-  const statIconClasses = 'text-2xl text-lime-400 mb-2';
-  const statLabelClasses = 'font-semibold text-slate-200 text-sm sm:text-base';
-  const statValueClasses = 'text-xs sm:text-sm text-slate-400';
+  const played = player.games_played || 0;
+  const winRate = played > 0 ? Math.round(((player.wins || 0) / played) * 100) : 0;
+  const stats = [
+    ['Partidas', played, 'text-slate-100'],
+    ['Vitórias', player.wins || 0, 'text-green-300'],
+    ['Derrotas', player.losses || 0, 'text-red-300'],
+    ['Aproveitamento', `${winRate}%`, 'text-amber-300'],
+  ];
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <PageHeader
         title={player.name}
-        subtitle={player.nickname ? `"${player.nickname}"` : 'Perfil do Jogador'}
+        subtitle={player.nickname ? `"${player.nickname}"` : 'Perfil do jogador'}
+        icon={FaUserCircle}
+        smallMargin
       />
 
-      <div className="bg-slate-800 shadow-2xl rounded-xl p-6 md:p-8 border border-slate-700">
-        <div className="flex flex-col md:flex-row items-center md:items-start mb-8 pb-8 border-b border-slate-700">
-          <FaUserCircle className="text-7xl md:text-8xl text-lime-400 mb-4 md:mb-0 md:mr-8" />
-          <div className="text-center md:text-left">
-            <h1 className="text-3xl md:text-4xl font-bold text-gray-100">{player.name}</h1>
-            {player.nickname && (
-              <p className="text-xl text-slate-400 mb-1">&ldquo;{player.nickname}&rdquo;</p>
-            )}
-            {player.email && (
-              <p className="text-md text-slate-300 flex items-center justify-center md:justify-start mb-1">
-                <FaEnvelope className="mr-2 h-4 w-4" /> {player.email}
-              </p>
-            )}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map(([label, value, color]) => (
+          <div key={label} className="rounded-xl border border-slate-700 bg-slate-800/70 p-4">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              {label}
+            </dt>
+            <dd className={`mt-1 text-2xl font-bold tabular-nums ${color}`}>{value}</dd>
           </div>
-        </div>
+        ))}
+      </dl>
 
-        <h2 className="text-2xl font-semibold text-gray-100 mb-6">Estatísticas do Jogador</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
+      <section className="rounded-2xl border border-slate-700 bg-slate-800/60 p-5 sm:p-6">
+        <h2 className="text-lg font-semibold text-slate-100">Sobre</h2>
+        <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {player.gender && (
-            <div className={statCardClasses}>
-              <FaVenusMars className={statIconClasses} />
-              <h3 className={statLabelClasses}>Gênero</h3>
-              <p className={statValueClasses}>{player.gender}</p>
-            </div>
+            <li className="inline-flex items-center gap-2 rounded-full border border-slate-600 px-3 py-1 text-slate-300">
+              <FaVenusMars aria-hidden="true" /> {player.gender}
+            </li>
           )}
           {player.skill_level && (
-            <div className={statCardClasses}>
-              <FaStar className={statIconClasses} />
-              <h3 className={statLabelClasses}>Nível de Habilidade</h3>
-              <p className={statValueClasses}>{player.skill_level}</p>
-            </div>
+            <li className="inline-flex items-center gap-2 rounded-full border border-slate-600 px-3 py-1 text-slate-300">
+              <FaStar aria-hidden="true" /> {player.skill_level}
+            </li>
           )}
-          <div className={statCardClasses}>
-            <FaGamepad className={statIconClasses} />
-            <h3 className={statLabelClasses}>Partidas Jogadas</h3>
-            <p className={statValueClasses}>{player.games_played || 0}</p>
-          </div>
-          <div className={statCardClasses}>
-            <FaTrophy className={statIconClasses} />
-            <h3 className={statLabelClasses}>Vitórias</h3>
-            <p className={statValueClasses}>{player.wins || 0}</p>
-          </div>
-          <div className={statCardClasses}>
-            <FaPercentage className={statIconClasses} />
-            <h3 className={statLabelClasses}>Taxa de Vitória</h3>
-            <p className={statValueClasses}>{winRate}%</p>
-          </div>
-        </div>
+          {player.email && (
+            <li className="inline-flex min-w-0 items-center gap-2 break-all rounded-full border border-slate-600 px-3 py-1 text-slate-300">
+              <FaEnvelope aria-hidden="true" /> {player.email}
+            </li>
+          )}
+          {tournament && (
+            <li>
+              <Link
+                to={`/tournaments/${tournament.id}`}
+                className="inline-flex items-center gap-2 rounded-full border border-lime-600/50 px-3 py-1 text-lime-300 hover:bg-lime-600/10"
+              >
+                <FaTrophy aria-hidden="true" /> {tournament.name}
+              </Link>
+            </li>
+          )}
+        </ul>
+      </section>
 
-        <div className="mt-10 pt-6 border-t border-slate-700">
-          <h2 className="text-2xl font-semibold text-gray-100 mb-4">Histórico em Torneios</h2>
-          <div className="p-6 bg-slate-700/30 rounded-lg text-center">
-            <p className="text-slate-400">
-              (Visualização de participação e desempenho em torneios individuais será implementada
-              aqui em breve.)
-            </p>
-          </div>
-        </div>
-      </div>
+      <section
+        className="rounded-2xl border border-slate-700 bg-slate-800/60"
+        aria-labelledby="history-title"
+      >
+        <h2
+          id="history-title"
+          className="border-b border-slate-700 p-5 text-lg font-semibold text-slate-100 sm:px-6"
+        >
+          Partidas
+        </h2>
+        {history.length === 0 ? (
+          <p className="p-6 text-sm text-slate-400">Nenhuma partida disputada ainda.</p>
+        ) : (
+          <ul className="divide-y divide-slate-700">
+            {history.map((match) => (
+              <li
+                key={match.id}
+                className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6"
+              >
+                <div className="min-w-0">
+                  <p className="break-words text-sm text-slate-100">
+                    <span className="text-slate-500">vs</span> {match.opponent}
+                  </p>
+                  <p className="text-xs text-slate-400">{match.round}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="tabular-nums text-sm text-slate-200">
+                    {match.own} x {match.theirs}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                      match.won ? 'bg-green-500/15 text-green-300' : 'bg-red-500/15 text-red-300'
+                    }`}
+                  >
+                    {match.won ? 'V' : 'D'}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 };

@@ -3,6 +3,7 @@ import { FaCog, FaDatabase, FaDownload, FaShieldAlt, FaTrash, FaUndo } from 'rea
 import { Link } from 'react-router-dom';
 import PageHeader from '../../components/ui/page/PageHeader';
 import { useMessage } from '../../context/MessageContext';
+import { useConfirm } from '../../components/ui/feedback/ConfirmDialog';
 import { createBackup, deleteBackup, getBackups, restoreBackup } from '../../services/api';
 
 const buttonBase =
@@ -21,6 +22,7 @@ const formatDateTime = (value) => {
  */
 const SettingsPage = () => {
   const { showSuccess, showError } = useMessage();
+  const [confirm, confirmDialog] = useConfirm();
   const [backups, setBackups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null);
@@ -55,24 +57,27 @@ const SettingsPage = () => {
 
   const handleCreate = () => run('create', createBackup, 'Backup criado.');
 
-  const handleRestore = (fileName) => {
-    if (
-      !window.confirm(
-        `Restaurar o backup ${fileName}? Os dados atuais serão substituídos pelos do backup.`
-      )
-    ) {
-      return;
-    }
-    run(`restore:${fileName}`, () => restoreBackup(fileName), 'Backup restaurado.');
+  const handleRestore = async (fileName) => {
+    const ok = await confirm({
+      title: 'Restaurar este backup?',
+      message: `Os dados atuais serão substituídos pelos de ${fileName}.`,
+      confirmLabel: 'Restaurar',
+    });
+    if (ok) run(`restore:${fileName}`, () => restoreBackup(fileName), 'Backup restaurado.');
   };
 
-  const handleDelete = (fileName) => {
-    if (!window.confirm(`Excluir o backup ${fileName}? Esta ação não pode ser desfeita.`)) return;
-    run(`delete:${fileName}`, () => deleteBackup(fileName), 'Backup excluído.');
+  const handleDelete = async (fileName) => {
+    const ok = await confirm({
+      title: 'Excluir este backup?',
+      message: `${fileName} será apagado. Esta ação não pode ser desfeita.`,
+      confirmLabel: 'Excluir',
+    });
+    if (ok) run(`delete:${fileName}`, () => deleteBackup(fileName), 'Backup excluído.');
   };
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
+      {confirmDialog}
       <PageHeader title="Configurações" icon={FaCog} />
 
       <section className="bg-slate-800 rounded-xl border border-slate-700 p-4 sm:p-6">

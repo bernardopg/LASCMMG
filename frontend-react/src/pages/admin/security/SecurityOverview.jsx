@@ -123,9 +123,7 @@ const ActiveHoneypotsList = ({ honeypots }) => {
 const AttackPatternsChartComponent = ({ patterns }) => {
   if (!patterns || patterns.length === 0) {
     return (
-      <p className="text-center text-gray-400 h-full flex items-center justify-center">
-        Sem dados para o gráfico de padrões de ataque.
-      </p>
+      <p className="text-center text-sm text-slate-400">Nenhum padrão de ataque registrado.</p>
     );
   }
 
@@ -301,7 +299,8 @@ const SecurityOverview = () => {
         <h3 className="text-lg font-semibold mb-3 px-4 pt-4 text-slate-100">
           Padrões de Ataque Mais Comuns
         </h3>
-        <div className="chart-container h-72 md:h-80 p-2">
+        {/* Sem dados, uma linha basta; o gráfico só ganha altura quando há o que mostrar. */}
+        <div className={`chart-container p-2 ${topPatterns?.length ? 'h-72 md:h-80' : 'py-6'}`}>
           <AttackPatternsChartComponent patterns={topPatterns} />
         </div>
       </div>

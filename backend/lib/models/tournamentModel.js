@@ -365,16 +365,18 @@ async function restoreTournament(id) {
   }
   const sql = `
     UPDATE tournaments
-    SET is_deleted = 0, deleted_at = NULL, status = 'Pendente', updated_at = CURRENT_TIMESTAMP
+    SET is_deleted = 0, deleted_at = NULL, updated_at = CURRENT_TIMESTAMP,
+        -- Com chaveamento gerado o torneio volta a andamento; sem ele, a pendente.
+        status = CASE
+          WHEN state_json IS NOT NULL AND state_json LIKE '%"matches":{"%' THEN 'Em Andamento'
+          ELSE 'Pendente'
+        END
     WHERE id = ? AND (is_deleted = 1 OR status = 'Cancelado')
   `;
   try {
     const result = await runAsync(sql, [id]);
     if (result.changes > 0) {
-      logger.info(
-        { component: 'TournamentModel', id },
-        `Torneio ${id} restaurado da lixeira. Status definido como Pendente.`
-      );
+      logger.info({ component: 'TournamentModel', id }, `Torneio ${id} restaurado da lixeira.`);
       return true;
     }
     logger.warn(

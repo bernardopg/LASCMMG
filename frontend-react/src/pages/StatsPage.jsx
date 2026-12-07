@@ -15,6 +15,7 @@ import {
   FaUser,
   FaUsers,
 } from 'react-icons/fa';
+import PageHeader from '../components/ui/page/PageHeader';
 import { useMessage } from '../context/MessageContext';
 import { useTournament } from '../context/TournamentContext';
 import { getPlayerStats, getPlayers, getTournamentStats } from '../services/api';
@@ -331,73 +332,50 @@ const StatsPage = () => {
 
   return (
     <div className="mx-auto w-full max-w-7xl relative">
-      {/* Background Effects */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute top-1/4 right-0 w-96 h-96 bg-gradient-radial from-green-200/20 to-transparent rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-radial from-amber-200/20 to-transparent rounded-full blur-3xl" />
-      </div>
+      <section className="relative z-10 mb-8">
+        <PageHeader
+          title="Estatísticas"
+          icon={FaChartBar}
+          description="Desempenho dos torneios e dos jogadores da liga."
+          smallMargin
+          actions={
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-3 text-sm text-slate-200 hover:border-lime-500 hover:text-lime-300 disabled:opacity-60"
+            >
+              <FaSyncAlt className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
+              Atualizar
+            </button>
+          }
+        />
 
-      {/* Header Section */}
-      <section className="relative z-10 mb-12">
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center space-x-3 bg-slate-800/50 backdrop-blur-md rounded-full px-6 py-3 mb-8 border border-slate-700 shadow-lg">
-            <div>
-              <FaChartBar className="w-6 h-6 text-lime-400" />
-            </div>
-            <span className="text-lg font-bold text-slate-200 tracking-wide">
-              Estatísticas da Liga
-            </span>
-            <div className="w-2 h-2 bg-amber-400 rounded-full" />
-          </div>
-
-          <h1 className="text-5xl md:text-6xl font-black mb-6 leading-tight">
-            <span className="block text-slate-100">Análise</span>
-            <span className="block bg-gradient-to-r from-amber-400 via-amber-500 to-amber-400 bg-clip-text text-transparent">
-              ESTATÍSTICA
-            </span>
-          </h1>
-
-          <p className="text-xl text-slate-400 mb-8 max-w-3xl mx-auto leading-relaxed">
-            Explore dados detalhados, tendências e insights profundos sobre o desempenho dos
-            jogadores e torneios.
-          </p>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className="flex items-center justify-center mb-8">
-          <div className="flex space-x-2 bg-slate-800/50 backdrop-blur-xl border border-slate-700 rounded-2xl p-2 shadow-lg">
-            {[
-              { key: 'tournament', label: 'Torneio', icon: FaTrophy },
-              { key: 'players', label: 'Jogadores', icon: FaUsers },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center space-x-3 px-6 py-3 rounded-xl font-bold transition-all duration-300 ${
-                  activeTab === tab.key
-                    ? 'bg-gradient-to-r from-lime-600 to-green-600 text-white shadow-lg'
-                    : 'text-slate-300 hover:bg-slate-700/70'
-                }`}
-              >
-                <tab.icon className="w-5 h-5" />
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Refresh Button */}
-        <div className="flex justify-center mb-8">
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="flex items-center space-x-2 px-6 py-3 bg-slate-700/50 backdrop-blur-xl border border-slate-600 text-lime-400 rounded-xl font-semibold hover:bg-slate-600/70 hover:border-lime-500 hover:shadow-lg transition-all duration-300 disabled:opacity-60"
-          >
-            <div className={refreshing ? 'animate-spin' : ''}>
-              <FaSyncAlt className="w-5 h-5" />
-            </div>
-            <span>Atualizar</span>
-          </button>
+        <div
+          className="mt-6 mb-8 grid grid-cols-2 gap-1 rounded-xl border border-slate-700 bg-slate-800/60 p-1 sm:inline-grid sm:w-auto"
+          role="tablist"
+          aria-label="Tipo de estatística"
+        >
+          {[
+            { key: 'tournament', label: 'Torneio', icon: FaTrophy },
+            { key: 'players', label: 'Jogadores', icon: FaUsers },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition-colors ${
+                activeTab === tab.key
+                  ? 'bg-lime-600 text-white'
+                  : 'text-slate-300 hover:bg-slate-700/70'
+              }`}
+            >
+              <tab.icon className="h-4 w-4" aria-hidden="true" />
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {/* Player Selector - Only show for players tab */}

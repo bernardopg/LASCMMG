@@ -2,31 +2,10 @@
  * Testes de ponta a ponta do fluxo principal.
  *
  * Pré-requisitos: backend e Vite rodando (npm run dev) e uma conta de
- * administrador. O e-mail vem de `--expose ADMIN_EMAIL=...` e a senha de
- * CYPRESS_ADMIN_PASSWORD; os valores padrão são os da conta criada por
- * `node scripts/initialize_admin.js --username admin@example.com --password 'Admin#12345'`
- * em um banco de testes.
+ * administrador; veja cypress/support/e2e.js.
  */
-const ADMIN_EMAIL = Cypress.expose('ADMIN_EMAIL') || 'admin@example.com';
-const DEFAULT_ADMIN_PASSWORD = 'Admin#12345';
-
-const fillLogin = (email, password) => {
-  cy.visit('/login');
-  cy.contains('button', 'Administrador').click();
-  cy.get('input[name="email"]').clear().type(email);
-  cy.get('input[name="password"]').clear().type(password, { log: false });
-  cy.get('button[type="submit"]').click();
-};
-
-const loginAsAdmin = () => {
-  cy.session('admin', () => {
-    // Valores sensíveis são lidos com cy.env (Cypress 16+).
-    cy.env(['ADMIN_PASSWORD']).then(({ ADMIN_PASSWORD }) => {
-      fillLogin(ADMIN_EMAIL, ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD);
-      cy.location('pathname').should('eq', '/admin');
-    });
-  });
-};
+const fillLogin = (email, password) => cy.fillLogin(email, password);
+const loginAsAdmin = () => cy.loginAsAdmin();
 
 describe('Acesso', () => {
   it('mostra a tela de login', () => {
@@ -96,15 +75,14 @@ describe('Fluxo de torneio', () => {
     cy.location('pathname').should('match', /\/manage$/);
 
     players.forEach((name) => {
-      // O texto da opção inclui apelido e ID; seleciona pelo valor da opção.
-      cy.get('main select')
+      cy.get('#player-to-add')
         .contains('option', name)
-        .then(($option) => cy.get('main select').select($option.val()));
-      cy.contains('button', 'Adicionar').click();
+        .then(($option) => cy.get('#player-to-add').select($option.val()));
+      cy.contains('button', 'Inscrever').click();
       cy.contains('li', name);
     });
 
-    cy.contains('button', 'Gerar Chaveamento').click();
+    cy.contains('button', 'Gerar chaveamento').click();
     cy.contains('a', 'Lançar placar').click();
 
     cy.get('input[name="player1Score"]').type('7');
@@ -114,13 +92,14 @@ describe('Fluxo de torneio', () => {
 
     cy.location('pathname').should('match', /\/manage$/);
     cy.contains('Placar: 7 x 4');
-    cy.contains('a', 'Editar placar');
+    cy.contains('Campeão');
+    cy.contains('dd', 'Concluído');
   });
 
   it('mostra o chaveamento e o placar nas páginas públicas', () => {
     cy.visit('/admin/tournaments');
     cy.contains('tr', tournamentName).contains('a', 'Gerenciar').click();
-    cy.contains('a', 'Ver Chaveamento Público').click();
+    cy.contains('a', 'Ver chaveamento').click();
 
     cy.location('pathname').should('match', /^\/brackets/);
     cy.contains(`Chaveamento do Torneio (${tournamentName})`);

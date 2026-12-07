@@ -436,7 +436,8 @@ export const updateTournamentAdmin = async (tournamentId, tournamentData) => {
   }
 };
 
-export const deleteTournamentAdmin = async (tournamentId, permanent = true) => {
+/** Envia o torneio para a lixeira (cancelado); `permanent` apaga de vez. */
+export const deleteTournamentAdmin = async (tournamentId, permanent = false) => {
   if (permanent) {
     const response = await api.delete(`/api/admin/trash/tournament/${tournamentId}`);
     return response.data;
@@ -717,6 +718,20 @@ export const createAdminUser = async (userData) => {
 export const getUnscheduledMatchesAdmin = async (params = {}) => {
   const response = await api.get('/api/admin/matches/unscheduled', { params });
   return response.data; // Expected: { success: boolean, matches: [...] }
+};
+
+/** Números públicos da liga (torneios, jogadores, partidas jogadas e pendentes). */
+export const getLeagueSummary = async () => {
+  const response = await api.get('/api/system/summary');
+  return response.data.summary;
+};
+
+/** Log de atividades administrativas, paginado. */
+export const getActivityLog = async ({ page = 1, pageSize = 20, action } = {}) => {
+  const response = await api.get('/api/admin/activity-log', {
+    params: { page, pageSize, action: action || undefined },
+  });
+  return response.data;
 };
 
 export const getSystemStats = async () => {

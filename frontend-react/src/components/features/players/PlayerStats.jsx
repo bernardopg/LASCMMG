@@ -2,7 +2,8 @@ import { FaChartBar, FaGamepad, FaTrophy, FaUser } from 'react-icons/fa';
 
 const PlayerStats = ({ players }) => {
   const activePlayersCount = players.filter((p) => p.status === 'active').length;
-  const totalMatches = players.reduce((acc, p) => acc + p.totalMatches, 0);
+  // Cada partida conta para os dois jogadores: a soma das participações é o dobro.
+  const totalMatches = Math.round(players.reduce((acc, p) => acc + (p.totalMatches || 0), 0) / 2);
   const averageWinRate = Math.round(
     players.reduce((acc, p) => acc + p.winRate, 0) / players.length || 0
   );
@@ -23,7 +24,7 @@ const PlayerStats = ({ players }) => {
           color: 'lime',
         },
         {
-          label: 'Total de Partidas',
+          label: 'Partidas disputadas',
           value: totalMatches,
           icon: FaGamepad,
           color: 'sky',

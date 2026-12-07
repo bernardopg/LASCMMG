@@ -24,7 +24,7 @@ const ScrollToTopButton = memo(() => {
   return (
     <button
       onClick={scrollToTop}
-      className="flex items-center justify-center space-x-1.5 text-xs text-neutral-400
+      className="flex min-h-11 items-center justify-center space-x-1.5 text-xs text-neutral-400
                  hover:text-lime-400 transition-colors duration-200 focus:outline-none
                  focus:ring-2 focus:ring-lime-500 focus:ring-offset-2
                  focus:ring-offset-green-900 rounded-lg px-3 py-1.5 hover:bg-green-700/50
@@ -64,7 +64,7 @@ FooterLogo.displayName = 'FooterLogo';
 
 const FooterNavigation = memo(() => (
   <nav
-    className="flex flex-wrap justify-center md:justify-start gap-x-4 gap-y-2"
+    className="flex flex-wrap justify-center md:justify-start gap-x-2"
     aria-label="Links do rodapé"
   >
     {footerLinks.map((link) => (
@@ -74,7 +74,7 @@ const FooterNavigation = memo(() => (
         className="text-neutral-300 hover:text-lime-400 transition-colors duration-200
                    text-sm font-medium hover:underline focus:outline-none focus:ring-2
                    focus:ring-lime-500 focus:ring-offset-2 focus:ring-offset-green-900
-                   rounded px-2 py-1 whitespace-nowrap"
+                   inline-flex min-h-11 items-center rounded px-2 whitespace-nowrap"
       >
         {link.name}
       </Link>
@@ -94,7 +94,7 @@ const SocialLinks = memo(() => (
         rel="noopener noreferrer"
         className="text-neutral-400 hover:text-lime-400 transition-colors duration-200
                    focus:outline-none focus:ring-2 focus:ring-lime-500 focus:ring-offset-2
-                   focus:ring-offset-green-900 rounded-full p-2 hover:bg-green-700/50"
+                   focus:ring-offset-green-900 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-green-700/50"
         aria-label={social.label}
       >
         <social.icon className="w-5 h-5" />

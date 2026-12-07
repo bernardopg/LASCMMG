@@ -38,14 +38,10 @@ const AdminSecurityPage = lazy(() => import('../pages/admin/AdminSecurityPage'))
 const AdminSecurityLayout = lazy(() => import('../components/layouts/AdminSecurityLayout'));
 const SecurityOverview = lazy(() => import('../pages/admin/security/SecurityOverview'));
 const SecurityHoneypots = lazy(() => import('../pages/admin/security/SecurityHoneypots'));
-const SecurityThreatAnalytics = lazy(
-  () => import('../pages/admin/security/SecurityThreatAnalytics')
-);
 const SecurityBlockedIPs = lazy(() => import('../pages/admin/security/SecurityBlockedIPs'));
 const AdminReportsPage = lazy(() => import('../pages/admin/AdminReportsPage'));
 const AdminActivityLogPage = lazy(() => import('../pages/admin/AdminActivityLogPage'));
 const AdminMatchSchedulePage = lazy(() => import('../pages/admin/AdminMatchSchedulePage'));
-const AdminSchedulePage = lazy(() => import('../pages/admin/AdminSchedulePage'));
 const CreatePlayerPage = lazy(() => import('../pages/admin/CreatePlayerPage'));
 const CreateTournamentPage = lazy(() => import('../pages/admin/CreateTournamentPage'));
 const AdminPlaceholderPage = lazy(() => import('../pages/admin/AdminPlaceholderPage'));
@@ -437,7 +433,7 @@ const AppRouter = ({
           >
             <Route index element={<SecurityOverview />} />
             <Route path="honeypots" element={<SecurityHoneypots />} />
-            <Route path="threat-analytics" element={<SecurityThreatAnalytics />} />
+            <Route path="threat-analytics" element={<Navigate to="/admin/security" replace />} />
             <Route path="blocked-ips" element={<SecurityBlockedIPs />} />
           </Route>
           <Route
@@ -460,16 +456,7 @@ const AppRouter = ({
               </AdminRoute>
             }
           />
-          <Route
-            path="/admin/schedule"
-            element={
-              <AdminRoute>
-                <AppLayout layoutProps={layoutProps}>
-                  <AdminSchedulePage />
-                </AppLayout>
-              </AdminRoute>
-            }
-          />
+          <Route path="/admin/schedule" element={<Navigate to="/admin/match-schedule" replace />} />
           <Route
             path="/admin/match-schedule"
             element={

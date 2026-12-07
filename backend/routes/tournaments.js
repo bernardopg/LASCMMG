@@ -65,7 +65,10 @@ function singleFieldBody(field) {
 function slugify(value) {
   const parts = [];
   let current = '';
-  for (const char of String(value).toLowerCase().slice(0, 200)) {
+  // NFD separa o acento da letra ("ã" vira "a" + til), e o til é descartado.
+  const plain = String(value).slice(0, 200).normalize('NFD').toLowerCase();
+  for (const char of plain) {
+    if (char >= '\u0300' && char <= '\u036f') continue; // acento solto pelo NFD
     if ((char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')) {
       current += char;
     } else if (current) {
@@ -1301,8 +1304,12 @@ router.patch(
       let state = tournament.state_json ? JSON.parse(tournament.state_json) : { matches: {} };
       const match = getOwnMatch(state, routeMatchId);
       if (match) {
-        match.schedule = schedule;
+        const scheduledAt = new Date(schedule).toISOString();
+        match.schedule = scheduledAt;
         await tournamentModel.updateTournamentState(tournamentId, JSON.stringify(state));
+        // A tabela `matches` alimenta a lista de partidas sem agendamento.
+        const matchRow = await matchModel.getMatchByNumber(tournamentId, routeMatchId);
+        if (matchRow) await matchModel.updateMatch(matchRow.id, { scheduled_at: scheduledAt });
         logger.info(
           'TournamentsRoute',
           `Agendamento da partida ${routeMatchId} do torneio ${tournamentId} atualizado.`,
@@ -1357,13 +1364,25 @@ router.patch(
         }
 
         // Grava placar/vencedor no chaveamento e avança o vencedor de fase.
-        const result = matchResultService.applyMatchResult(state, routeMatchId, {
-          player1Score,
-          player2Score,
-          winnerIndex: winnerPlayerIndex,
-        });
+        let result;
+        try {
+          result = matchResultService.applyMatchResult(state, routeMatchId, {
+            player1Score,
+            player2Score,
+            winnerIndex: winnerPlayerIndex,
+          });
+        } catch (bracketError) {
+          if (!(bracketError instanceof matchResultService.BracketError)) throw bracketError;
+          return res
+            .status(matchResultService.BRACKET_ERROR_STATUS[bracketError.code] || 400)
+            .json({ success: false, code: bracketError.code, message: bracketError.message });
+        }
         await tournamentModel.updateTournamentState(tournamentId, JSON.stringify(state));
         await matchResultService.syncMatchPlayers(tournamentId, state);
+        const nextStatus = matchResultService.statusAfterResult(tournament.status, result.champion);
+        if (nextStatus !== tournament.status) {
+          await tournamentModel.updateTournamentStatus(tournamentId, nextStatus);
+        }
 
         // Mantém o histórico de placares: cria ou atualiza o registro da partida.
         const matchRow = await matchModel.getMatchByNumber(tournamentId, routeMatchId);
@@ -1389,7 +1408,11 @@ router.patch(
         );
         res.json({
           success: true,
-          message: 'Vencedor/placar da partida atualizado.',
+          message: result.champion
+            ? `Placar salvo. ${result.champion.name} é o campeão do torneio!`
+            : 'Vencedor/placar da partida atualizado.',
+          champion: result.champion,
+          tournamentStatus: nextStatus,
           newState: state,
         });
       } else {

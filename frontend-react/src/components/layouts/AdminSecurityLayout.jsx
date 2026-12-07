@@ -1,11 +1,5 @@
-import { memo } from 'react';
-import {
-  MdArrowBack,
-  MdBlock,
-  MdOutlineAnalytics,
-  MdOutlineBugReport,
-  MdOutlineSecurity,
-} from 'react-icons/md';
+import { memo, useEffect, useRef } from 'react';
+import { MdBlock, MdOutlineBugReport, MdOutlineSecurity } from 'react-icons/md';
 import { Link, useLocation } from 'react-router-dom';
 
 const securityMenuItems = [
@@ -20,12 +14,6 @@ const securityMenuItems = [
     path: '/admin/security/honeypots',
     icon: MdOutlineBugReport,
     description: 'Gerenciar honeypots de segurança',
-  },
-  {
-    name: 'Análise de Ameaças',
-    path: '/admin/security/threat-analytics',
-    icon: MdOutlineAnalytics,
-    description: 'Análise e monitoramento de ameaças',
   },
   {
     name: 'IPs Bloqueados',
@@ -43,9 +31,20 @@ const isActivePath = (pathname, path) =>
  */
 const AdminSecurityTabs = memo(() => {
   const { pathname } = useLocation();
+  const navRef = useRef(null);
+
+  // Em telas estreitas a aba ativa pode ficar fora da área visível.
+  useEffect(() => {
+    const active = navRef.current?.querySelector('[aria-current="page"]');
+    active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [pathname]);
 
   return (
-    <nav className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Navegação de segurança">
+    <nav
+      ref={navRef}
+      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+      aria-label="Seções de segurança"
+    >
       {securityMenuItems.map((item) => {
         const IconComponent = item.icon;
         const active = isActivePath(pathname, item.path);
@@ -55,7 +54,7 @@ const AdminSecurityTabs = memo(() => {
             to={item.path}
             title={item.description}
             aria-current={active ? 'page' : undefined}
-            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap border transition-colors
+            className={`shrink-0 inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap border transition-colors
                         focus:outline-none focus:ring-2 focus:ring-amber-400
                         ${
                           active
@@ -77,22 +76,6 @@ AdminSecurityTabs.displayName = 'AdminSecurityTabs';
 const AdminSecurityLayout = ({ children }) => {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold text-white">Administração de Segurança</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Gerencie configurações de segurança, monitore ameaças e configure proteções
-          </p>
-        </div>
-        <Link
-          to="/admin"
-          className="shrink-0 inline-flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-white"
-        >
-          <MdArrowBack className="w-4 h-4" aria-hidden="true" />
-          Voltar ao Admin
-        </Link>
-      </div>
-
       <AdminSecurityTabs />
 
       <section className="min-w-0" aria-label="Conteúdo do painel de segurança">

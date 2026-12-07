@@ -1,15 +1,22 @@
 import { ErrorMessage, Field, Form, Formik } from 'formik';
 import { useCallback, useEffect, useState } from 'react';
-import { FaLockOpen, FaPlusCircle, FaSyncAlt } from 'react-icons/fa'; // Added FaLockOpen
+import { FaBan, FaLockOpen, FaSyncAlt } from 'react-icons/fa';
+import { useConfirm } from '../../../components/ui/feedback/ConfirmDialog';
+import PageHeader from '../../../components/ui/page/PageHeader';
 import * as Yup from 'yup';
 import { useMessage } from '../../../context/MessageContext';
 import { blockIpManually, getBlockedIps, unblockIp } from '../../../services/api';
 
+const errorText = (err) => err.response?.data?.message || err.message || 'Erro desconhecido';
+
+const input =
+  'mt-1 block min-h-11 w-full rounded-lg border border-slate-600 bg-slate-700 px-3 text-sm text-slate-100 placeholder-slate-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/40';
+
 const SecurityBlockedIPs = () => {
   const [blockedIps, setBlockedIps] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error] = useState('');
-  const { showError, showSuccess } = useMessage(); // Corrigido
+  const { showError, showSuccess } = useMessage();
+  const [confirm, confirmDialog] = useConfirm();
 
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -33,10 +40,7 @@ const SecurityBlockedIPs = () => {
         setCurrentPage(data.currentPage || 1);
       } catch (err) {
         // Changed error to err
-        showError(
-          // Corrigido
-          `Erro ao carregar IPs bloqueados: ${err.message || 'Erro desconhecido'}`
-        );
+        showError(`Erro ao carregar IPs bloqueados: ${errorText(err)}`);
         setBlockedIps([]);
       } finally {
         setLoading(false);
@@ -50,18 +54,19 @@ const SecurityBlockedIPs = () => {
   }, [fetchBlockedIps, currentPage]);
 
   const handleUnblock = async (ipAddress) => {
-    if (window.confirm(`Tem certeza que deseja desbloquear o IP ${ipAddress}?`)) {
-      try {
-        await unblockIp(ipAddress);
-        showSuccess(`IP ${ipAddress} desbloqueado com sucesso.`); // Corrigido
-        fetchBlockedIps(currentPage);
-      } catch (err) {
-        // Changed error to err
-        showError(
-          // Corrigido
-          `Erro ao desbloquear IP: ${err.message || 'Erro desconhecido'}`
-        );
-      }
+    const ok = await confirm({
+      title: 'Desbloquear IP?',
+      message: `O endereço ${ipAddress} volta a acessar o sistema.`,
+      confirmLabel: 'Desbloquear',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    try {
+      await unblockIp(ipAddress);
+      showSuccess(`IP ${ipAddress} desbloqueado.`);
+      fetchBlockedIps(currentPage);
+    } catch (err) {
+      showError(`Erro ao desbloquear IP: ${errorText(err)}`);
     }
   };
 
@@ -87,15 +92,12 @@ const SecurityBlockedIPs = () => {
         durationHours: Number(values.duration_hours),
         reason: values.reason,
       });
-      showSuccess(`IP ${values.ip_address} bloqueado manualmente.`); // Corrigido
-      fetchBlockedIps(currentPage); // Refresh list
+      showSuccess(`IP ${values.ip_address} bloqueado.`);
+      fetchBlockedIps(currentPage);
       resetForm();
     } catch (err) {
       // Changed error to err
-      showError(
-        // Corrigido
-        `Erro ao bloquear IP: ${err.message || 'Erro desconhecido'}`
-      );
+      showError(`Erro ao bloquear IP: ${errorText(err)}`);
     } finally {
       setSubmitting(false);
     }
@@ -107,195 +109,161 @@ const SecurityBlockedIPs = () => {
   };
 
   return (
-    <div className="space-y-8">
-      <div className="card bg-slate-800 border border-slate-700 rounded-lg shadow-sm p-6">
-        <h2 className="text-xl font-semibold text-gray-100 mb-4">Adicionar Bloqueio Manual</h2>
+    <div className="space-y-6">
+      {confirmDialog}
+      <PageHeader
+        title="IPs bloqueados"
+        icon={FaBan}
+        iconColor="text-red-400"
+        description="Bloqueie um endereço manualmente ou libere um bloqueio automático dos honeypots."
+        smallMargin
+      />
+
+      <section className="rounded-2xl border border-slate-700 bg-slate-800/70 p-5 sm:p-6">
+        <h2 className="text-lg font-semibold text-slate-100">Novo bloqueio</h2>
         <Formik
           initialValues={{ ip_address: '', duration_hours: 24, reason: '' }}
           validationSchema={manualBlockValidationSchema}
           onSubmit={handleManualBlock}
         >
           {({ isSubmitting, dirty, isValid }) => (
-            <Form className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label
-                    htmlFor="ip_address"
-                    className="label block text-sm font-medium text-gray-300"
-                  >
-                    Endereço IP
-                  </label>
-                  <Field
-                    type="text"
-                    name="ip_address"
-                    id="ip_address"
-                    className="input mt-1 form-input block w-full rounded-md border-slate-600 shadow-sm focus:border-red-500 focus:ring-red-500 bg-slate-700 text-gray-100"
-                    placeholder="Ex: 192.168.1.100"
-                  />
-                  <ErrorMessage
-                    name="ip_address"
-                    component="div"
-                    className="error-message text-red-400 text-xs mt-1"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="duration_hours"
-                    className="label block text-sm font-medium text-gray-300"
-                  >
-                    Duração (horas)
-                  </label>
-                  <Field
-                    type="number"
-                    name="duration_hours"
-                    id="duration_hours"
-                    className="input mt-1 form-input block w-full rounded-md border-slate-600 shadow-sm focus:border-primary focus:ring-primary bg-slate-700 text-gray-100"
-                  />
-                  <ErrorMessage
-                    name="duration_hours"
-                    component="div"
-                    className="error-message text-red-400 text-xs mt-1"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="reason" className="label block text-sm font-medium text-gray-300">
-                    Motivo
-                  </label>
-                  <Field
-                    type="text"
-                    name="reason"
-                    id="reason"
-                    className="input mt-1 form-input block w-full rounded-md border-slate-600 shadow-sm focus:border-primary focus:ring-primary bg-slate-700 text-gray-100"
-                    placeholder="Ex: Atividade suspeita"
-                  />
-                  <ErrorMessage
-                    name="reason"
-                    component="div"
-                    className="error-message text-red-400 text-xs mt-1"
-                  />
-                </div>
+            <Form className="mt-4 grid gap-4 md:grid-cols-[1fr_9rem_1.5fr_auto] md:items-start">
+              <div>
+                <label htmlFor="ip_address" className="text-sm font-medium text-slate-300">
+                  Endereço IP
+                </label>
+                <Field
+                  type="text"
+                  name="ip_address"
+                  id="ip_address"
+                  inputMode="decimal"
+                  className={input}
+                  placeholder="192.168.1.100"
+                />
+                <ErrorMessage
+                  name="ip_address"
+                  component="p"
+                  className="mt-1 text-xs text-red-400"
+                />
               </div>
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  className="btn btn-danger" // btn e btn-danger devem ser responsivos ao tema
-                  disabled={isSubmitting || !dirty || !isValid}
-                >
-                  <FaPlusCircle className="inline mr-2" /> {/* Considerar FaBan para bloquear */}
-                  {isSubmitting ? 'Bloqueando...' : 'Bloquear IP'}
-                </button>
+              <div>
+                <label htmlFor="duration_hours" className="text-sm font-medium text-slate-300">
+                  Duração (horas)
+                </label>
+                <Field
+                  type="number"
+                  min="1"
+                  name="duration_hours"
+                  id="duration_hours"
+                  className={input}
+                />
+                <ErrorMessage
+                  name="duration_hours"
+                  component="p"
+                  className="mt-1 text-xs text-red-400"
+                />
               </div>
+              <div>
+                <label htmlFor="reason" className="text-sm font-medium text-slate-300">
+                  Motivo
+                </label>
+                <Field
+                  type="text"
+                  name="reason"
+                  id="reason"
+                  className={input}
+                  placeholder="Atividade suspeita"
+                />
+                <ErrorMessage name="reason" component="p" className="mt-1 text-xs text-red-400" />
+              </div>
+              <button
+                type="submit"
+                disabled={isSubmitting || !dirty || !isValid}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-40 md:mt-6"
+              >
+                <FaBan aria-hidden="true" />
+                {isSubmitting ? 'Bloqueando...' : 'Bloquear IP'}
+              </button>
             </Form>
           )}
         </Formik>
-      </div>
+      </section>
 
-      <div className="card bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg shadow-sm p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">
-            Lista de Bloqueio Ativa
-          </h2>
+      <section className="rounded-2xl border border-slate-700 bg-slate-800/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 p-4 sm:px-6">
+          <h2 className="text-lg font-semibold text-slate-100">Bloqueios ativos</h2>
           <button
+            type="button"
             onClick={() => fetchBlockedIps(currentPage)}
-            className="btn btn-outline btn-sm text-gray-700 dark:text-gray-300 border-gray-300 dark:border-slate-600 hover:bg-gray-100 dark:hover:bg-slate-700 hover:text-gray-900 dark:hover:text-white"
             disabled={loading}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-3 text-sm text-slate-200 hover:border-lime-500 hover:text-lime-300 disabled:opacity-50"
           >
-            <FaSyncAlt className={`inline mr-1.5 ${loading ? 'animate-spin' : ''}`} />
-            Atualizar Lista
+            <FaSyncAlt className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+            Atualizar
           </button>
         </div>
-        {loading && (
-          <div className="text-center py-6">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary dark:border-primary-light mx-auto"></div>
-          </div>
-        )}
-        {error && <div className="text-red-500 dark:text-red-400 text-sm mb-4">{error}</div>}
-        {!loading && (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
-              <thead className="bg-gray-50 dark:bg-slate-700">
-                <tr>
-                  <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                    IP
-                  </th>
-                  {/* Bloqueado Desde column removed as data is not directly available from API per item */}
-                  <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                    Bloqueado Até
-                  </th>
-                  <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                    Motivo
-                  </th>
-                  <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                    Ações
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
-                {blockedIps.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan="4"
-                      className="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400"
-                    >
-                      Nenhum IP bloqueado atualmente.
-                    </td>
-                  </tr>
-                ) : (
-                  blockedIps.map((ipInfo) => (
-                    <tr
-                      key={ipInfo.ip_address}
-                      className="hover:bg-gray-50 dark:hover:bg-slate-700"
-                    >
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                        <code>{ipInfo.ip_address}</code>
-                      </td>
-                      {/* Removed Bloqueado Desde cell */}
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
-                        {formatDate(ipInfo.blocked_until)}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
-                        {ipInfo.reason || 'N/A'}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm font-medium">
-                        <button
-                          onClick={() => handleUnblock(ipInfo.ip_address)}
-                          className="text-green-500 hover:text-green-400 dark:text-green-400 dark:hover:text-green-300"
-                          title="Desbloquear IP"
-                        >
-                          <FaLockOpen />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+        {loading ? (
+          <p className="px-6 py-10 text-center text-sm text-slate-400">Carregando...</p>
+        ) : blockedIps.length === 0 ? (
+          <p className="px-6 py-10 text-center text-sm text-slate-400">
+            Nenhum IP bloqueado no momento.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-700">
+            {blockedIps.map((ipInfo) => (
+              <li
+                key={ipInfo.ip_address}
+                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              >
+                <div className="min-w-0">
+                  <code className="break-all font-mono text-sm text-slate-100">
+                    {ipInfo.ip_address}
+                  </code>
+                  <p className="mt-1 break-words text-xs text-slate-400">
+                    {ipInfo.reason || 'Sem motivo informado'} · até{' '}
+                    {formatDate(ipInfo.blocked_until)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleUnblock(ipInfo.ip_address)}
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-green-600/60 px-3 text-sm font-medium text-green-300 hover:bg-green-600/15"
+                >
+                  <FaLockOpen aria-hidden="true" /> Desbloquear
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
         {totalPages > 1 && (
-          <div className="py-4 flex justify-between items-center text-sm text-gray-500 dark:text-gray-400">
+          <nav
+            className="flex items-center justify-between gap-3 border-t border-slate-700 px-4 py-3 text-sm text-slate-300 sm:px-6"
+            aria-label="Paginação dos bloqueios"
+          >
             <span>
               Página {currentPage} de {totalPages}
             </span>
-            <div className="space-x-2">
+            <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => fetchBlockedIps(Math.max(1, currentPage - 1))}
                 disabled={currentPage === 1 || loading}
-                className="btn btn-outline btn-sm disabled:opacity-50" // btn e btn-outline devem ser responsivos ao tema
+                className="min-h-11 rounded-lg border border-slate-600 px-3 hover:bg-slate-700 disabled:opacity-40"
               >
                 Anterior
               </button>
               <button
+                type="button"
                 onClick={() => fetchBlockedIps(Math.min(totalPages, currentPage + 1))}
                 disabled={currentPage === totalPages || loading}
-                className="btn btn-outline btn-sm disabled:opacity-50" // btn e btn-outline devem ser responsivos ao tema
+                className="min-h-11 rounded-lg border border-slate-600 px-3 hover:bg-slate-700 disabled:opacity-40"
               >
                 Próxima
               </button>
             </div>
-          </div>
+          </nav>
         )}
-      </div>
+      </section>
     </div>
   );
 };

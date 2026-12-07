@@ -412,6 +412,7 @@ async function getUnscheduledMatches({ tournamentId, limit = 200 } = {}) {
     LEFT JOIN players p2 ON p2.id = m.player2_id
     WHERE (m.scheduled_at IS NULL OR m.scheduled_at = '')
       AND (t.is_deleted = 0 OR t.is_deleted IS NULL)
+      AND m.player1_id IS NOT NULL AND m.player2_id IS NOT NULL
       AND NOT EXISTS (
         SELECT 1 FROM scores s
         WHERE s.match_id = m.id AND (s.is_deleted = 0 OR s.is_deleted IS NULL)
@@ -444,7 +445,28 @@ async function getMatchByNumber(tournamentId, matchNumber) {
   ]);
 }
 
+/**
+ * Partidas prontas para jogar: os dois jogadores definidos, sem placar, em
+ * torneio em andamento.
+ */
+async function countPendingMatches() {
+  const row = await getOneAsync(
+    `SELECT COUNT(*) AS count
+     FROM matches m
+     JOIN tournaments t ON t.id = m.tournament_id
+     WHERE t.status = 'Em Andamento'
+       AND (t.is_deleted = 0 OR t.is_deleted IS NULL)
+       AND m.player1_id IS NOT NULL AND m.player2_id IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM scores s
+         WHERE s.match_id = m.id AND (s.is_deleted = 0 OR s.is_deleted IS NULL)
+       )`
+  );
+  return row ? row.count : 0;
+}
+
 module.exports = {
+  countPendingMatches,
   getUnscheduledMatches,
   getMatchByNumber,
   getMatchById,

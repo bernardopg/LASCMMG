@@ -5,9 +5,29 @@ const { readJsonFile, writeJsonFile } = require('../utils/fileUtils');
 const { logger } = require('../logger/logger');
 const { getClient } = require('../db/redisClient'); // Import Redis client
 
-const HONEYPOT_LOG_PATH = path.join(__dirname, '..', 'data', 'honeypot_activity.log');
-const HONEYPOT_SETTINGS_PATH = path.join(__dirname, '..', 'data', 'honeypot_settings.json');
-const BLOCKED_IPS_PATH = path.join(__dirname, '..', 'data', 'blocked_ips.json');
+const fs = require('fs');
+const { DB_CONFIG } = require('../config/config');
+
+// Configuração, bloqueios e log ficam no DATA_DIR, junto do banco. Versões
+// antigas gravavam em lib/data/; o conteúdo de lá é copiado uma vez.
+const LEGACY_DIR = path.join(__dirname, '..', 'data');
+const dataFile = (name) => {
+  const target = path.join(DB_CONFIG.dataDir, name);
+  const legacy = path.join(LEGACY_DIR, name);
+  try {
+    if (!fs.existsSync(target) && fs.existsSync(legacy) && target !== legacy) {
+      fs.mkdirSync(DB_CONFIG.dataDir, { recursive: true });
+      fs.copyFileSync(legacy, target);
+    }
+  } catch (error) {
+    logger.warn({ component: 'Honeypot', err: error, name }, 'Falha ao migrar arquivo antigo.');
+  }
+  return target;
+};
+
+const HONEYPOT_LOG_PATH = dataFile('honeypot_activity.log');
+const HONEYPOT_SETTINGS_PATH = dataFile('honeypot_settings.json');
+const BLOCKED_IPS_PATH = dataFile('blocked_ips.json');
 
 const HONEYPOT_DETECTION_CONFIG = {
   fieldNames: ['website', 'url', 'email_confirm', 'phone2', 'address2'],
@@ -346,6 +366,7 @@ function honeypotMiddleware(req, res, next) {
 }
 
 module.exports = {
+  HONEYPOT_LOG_PATH,
   middleware: honeypotMiddleware,
   injectFields: injectHoneypotFields,
   getSettings,

@@ -63,7 +63,8 @@ describe('Fluxo de torneio', () => {
       adminToken
     );
     expect(response.status).toBe(200);
-    expect(response.body.matches).toHaveLength(3);
+    // A final ainda não tem jogadores: não aparece para agendar.
+    expect(response.body.matches).toHaveLength(2);
     expect(response.body.matches[0]).toMatchObject({
       tournament_name: 'Copa Fluxo',
       match_number: 1,
@@ -95,7 +96,7 @@ describe('Fluxo de torneio', () => {
       `/api/admin/matches/unscheduled?tournamentId=${tournamentId}`,
       adminToken
     );
-    expect(pending.body.matches.map((m) => m.match_number)).toEqual([1, 3]);
+    expect(pending.body.matches.map((m) => m.match_number)).toEqual([1]);
 
     const updated = (await client.get(`/api/tournaments/${tournamentId}/state`)).body;
     expect(updated.matches['2'].score).toEqual([3, 0]);
@@ -207,6 +208,75 @@ describe('Fluxo de torneio', () => {
     expect(users.body.users.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('recusa empate no chaveamento e conclui o torneio quando a final tem vencedor', async () => {
+    const draw = await client
+      .patch(`/api/tournaments/${tournamentId}/matches/3/winner`, adminToken)
+      .send({ winnerId: null, player1Score: 4, player2Score: 4 });
+    expect(draw.status).toBe(400);
+    expect(draw.body.code).toBe('DRAW');
+
+    const final = await client
+      .patch(`/api/tournaments/${tournamentId}/matches/3/winner`, adminToken)
+      .send({ winnerId: null, player1Score: 5, player2Score: 2 });
+    expect(final.status).toBe(200);
+    expect(final.body.champion).toEqual(expect.objectContaining({ db_id: expect.any(Number) }));
+    expect(final.body.tournamentStatus).toBe('Concluído');
+
+    // Com a final jogada, trocar o vencedor da semifinal é recusado.
+    const semi = await client
+      .patch(`/api/tournaments/${tournamentId}/matches/1/winner`, adminToken)
+      .send({ winnerId: null, player1Score: 9, player2Score: 1 });
+    expect(semi.status).toBe(409);
+    expect(semi.body.code).toBe('DOWNSTREAM_PLAYED');
+
+    // A recusa não altera o torneio concluído.
+    const tournament = await client.get(`/api/tournaments/${tournamentId}`);
+    expect(tournament.body.tournament.status).toBe('Concluído');
+  });
+
+  it('gera o id do torneio sem quebrar palavras acentuadas', async () => {
+    const created = await client
+      .post('/api/tournaments/create', adminToken)
+      .send({ name: 'Copa de Verão: Ação & Emoção', date: '2030-04-01', numPlayersExpected: 2 });
+    expect(created.status).toBe(201);
+    expect(created.body.tournamentId).toMatch(/^\d+-copa-de-verao-acao-emocao$/);
+  });
+
+  it('mostra o resumo público da liga sem login', async () => {
+    const response = await client.get('/api/system/summary');
+    expect(response.status).toBe(200);
+    expect(response.body.summary).toMatchObject({
+      tournaments: expect.any(Number),
+      players: expect.any(Number),
+      matchesPlayed: 3,
+    });
+    expect(response.body.summary).not.toHaveProperty('system');
+  });
+
+  it('registra as ações do admin no log de atividades', async () => {
+    const denied = await client.get('/api/admin/activity-log', userToken);
+    expect(denied.status).toBe(403);
+
+    const response = await client.get('/api/admin/activity-log?pageSize=100', adminToken);
+    expect(response.status).toBe(200);
+    const actions = response.body.entries.map((e) => e.action);
+    expect(actions).toEqual(
+      expect.arrayContaining(['TOURNAMENT_CREATE', 'BRACKET_GENERATE', 'MATCH_RESULT'])
+    );
+    const created = response.body.entries.find((e) => e.action === 'TOURNAMENT_CREATE');
+    expect(created.username).toBe('admin@example.com');
+    // Tentativas recusadas (empate) não entram no log.
+    expect(response.body.entries.filter((e) => e.action === 'MATCH_RESULT').length).toBe(4);
+  });
+
+  it('recusa planilhas na importação de jogadores com 400', async () => {
+    const response = await client
+      .post('/api/admin/import/players', adminToken)
+      .attach('file', Buffer.from('PK'), 'jogadores.xlsx');
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/CSV ou JSON/);
+  });
+
   it('cria, restaura e remove backup mantendo os dados', async () => {
     const created = await client.post('/api/admin/backup/create', adminToken).send({});
     expect(created.status).toBe(201);
@@ -241,5 +311,10 @@ describe('Fluxo de torneio', () => {
     expect(trash.body.totalItems).toBe(1);
     expect(trash.body.totalPages).toBe(1);
     expect(trash.body.items).toEqual([expect.objectContaining({ id: playerId, type: 'player' })]);
+
+    const onlyPlayers = await client.get('/api/admin/trash?itemType=player', adminToken);
+    expect(onlyPlayers.body.totalItems).toBe(1);
+    const onlyScores = await client.get('/api/admin/trash?itemType=score', adminToken);
+    expect(onlyScores.body.totalItems).toBe(0);
   });
 });

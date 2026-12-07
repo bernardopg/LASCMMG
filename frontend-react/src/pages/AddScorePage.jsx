@@ -4,6 +4,7 @@ import { FaSave, FaTimes } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
 import LoadingSpinner from '../components/ui/loading/LoadingSpinner';
+import PageHeader from '../components/ui/page/PageHeader';
 import { useMessage } from '../context/MessageContext';
 import { useTournament } from '../context/TournamentContext';
 import {
@@ -89,7 +90,17 @@ const AddScorePage = () => {
       .required('Placar é obrigatório')
       .min(0, 'Placar deve ser entre 0 e 21')
       .max(21, 'Placar deve ser entre 0 e 21')
-      .integer('Placar deve ser um número inteiro'),
+      .integer('Placar deve ser um número inteiro')
+      // Partida de chaveamento precisa de vencedor.
+      .test('no-draw', 'Não há empate: o placar precisa ter um vencedor.', function (value) {
+        const other = this.parent.player1Score;
+        return (
+          !isEditing ||
+          value === undefined ||
+          other === undefined ||
+          Number(value) !== Number(other)
+        );
+      }),
     round: Yup.string().when([], {
       is: () => !isEditing,
       then: (schema) => schema.required('Rodada é obrigatória'),
@@ -104,7 +115,7 @@ const AddScorePage = () => {
     if (isNaN(score1) || isNaN(score2)) return null;
     if (!p1Id || !p2Id) return null;
 
-    if (score1 === score2) return 'Empate';
+    if (score1 === score2) return isEditing ? null : 'Empate';
 
     const player1 = isEditing
       ? matchDetails?.player1
@@ -131,12 +142,12 @@ const AddScorePage = () => {
         if (score1 > score2) winnerId = matchDetails.player1.id;
         else if (score2 > score1) winnerId = matchDetails.player2.id;
 
-        await updateMatchScoreAdmin(tournamentId, matchId, {
+        const result = await updateMatchScoreAdmin(tournamentId, matchId, {
           player1Score: score1,
           player2Score: score2,
           winnerId,
         });
-        showSuccess('Placar atualizado com sucesso!');
+        showSuccess(result.message || 'Placar atualizado com sucesso!');
         navigate(`/admin/tournaments/${tournamentId}/manage`);
       } else {
         const player1 = players.find((p) => p.id.toString() === values.player1Id);
@@ -161,7 +172,7 @@ const AddScorePage = () => {
       }
     } catch (error) {
       const errorMessage = error.response?.data?.message || error.message;
-      showError(`Erro ao salvar placar: ${errorMessage}`);
+      showError(`Não foi possível salvar o placar: ${errorMessage}`);
     }
     setSubmitting(false);
   };
@@ -204,9 +215,13 @@ const AddScorePage = () => {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <h2 className="text-3xl font-bold text-white mb-8 text-center">
-        {isEditing ? 'Editar Placar da Partida' : 'Adicionar Novo Placar'}
-      </h2>
+      <div className="mx-auto max-w-2xl">
+        <PageHeader
+          title={isEditing ? 'Placar da partida' : 'Adicionar placar'}
+          subtitle={isEditing && matchDetails?.round ? matchDetails.round : undefined}
+          icon={FaSave}
+        />
+      </div>
 
       <div className="max-w-2xl mx-auto bg-slate-800 rounded-xl p-6 border border-slate-700">
         {isEditing && matchDetails && (
@@ -219,9 +234,6 @@ const AddScorePage = () => {
             <p className="text-sm text-slate-300">
               <strong>Rodada:</strong> {matchDetails.round || 'N/A'}
             </p>
-            {tournamentId && (
-              <p className="text-xs text-slate-400 mt-1">Torneio ID: {tournamentId}</p>
-            )}
           </div>
         )}
 
@@ -384,10 +396,24 @@ const AddScorePage = () => {
                   </div>
                 )}
 
-                {winner && (
-                  <div className="mt-6 p-3 bg-sky-800/30 rounded-md border border-sky-700/50">
-                    <p className="text-sky-300 font-medium text-center">{winner}</p>
+                {isEditing &&
+                values.player1Score !== '' &&
+                values.player2Score !== '' &&
+                Number(values.player1Score) === Number(values.player2Score) ? (
+                  <div
+                    role="alert"
+                    className="mt-6 rounded-md border border-amber-600/50 bg-amber-800/20 p-3"
+                  >
+                    <p className="text-center font-medium text-amber-300">
+                      Não há empate: o placar precisa ter um vencedor.
+                    </p>
                   </div>
+                ) : (
+                  winner && (
+                    <div className="mt-6 p-3 bg-sky-800/30 rounded-md border border-sky-700/50">
+                      <p className="text-sky-300 font-medium text-center">{winner}</p>
+                    </div>
+                  )
                 )}
 
                 <div className="flex flex-col sm:flex-row justify-end space-y-3 sm:space-y-0 sm:space-x-4 pt-8 border-t border-slate-700">

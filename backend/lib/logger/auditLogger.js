@@ -271,7 +271,8 @@ async function verifyAuditIntegrity() {
  */
 async function queryAuditLog(filters = {}, pagination = { page: 1, pageSize: 20 }) {
   try {
-    const { userId, action, entity, entityId, startDate, endDate } = filters;
+    const { userId, action, actionIn, entity, entityId, startDate, endDate } = filters;
+    const allowedActions = Array.isArray(actionIn) ? new Set(actionIn) : null;
     const { page, pageSize } = pagination;
 
     // Determinar a estratégia de consulta com base nos filtros
@@ -291,12 +292,24 @@ async function queryAuditLog(filters = {}, pagination = { page: 1, pageSize: 20 
     }
 
     // Se não foi possível usar índice ou temos mais filtros, ler o arquivo
-    if (!usedIndex || startDate || endDate) {
-      const fileContent = await fs.promises.readFile(AUDIT_FILE, 'utf8');
+    if (!usedIndex || startDate || endDate || allowedActions) {
+      // Sem arquivo ainda (nenhuma ação registrada) não é erro. Linhas
+      // corrompidas são ignoradas em vez de derrubar a consulta inteira.
+      const fileContent = await fs.promises.readFile(AUDIT_FILE, 'utf8').catch((err) => {
+        if (err.code === 'ENOENT') return '';
+        throw err;
+      });
       candidates = fileContent
-        .trim()
         .split('\n')
-        .map((line) => JSON.parse(line));
+        .filter((line) => line.trim())
+        .map((line) => {
+          try {
+            return JSON.parse(line);
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
     }
 
     // Aplicar filtros adicionais
@@ -305,6 +318,7 @@ async function queryAuditLog(filters = {}, pagination = { page: 1, pageSize: 20 
 
       if (userId && entry.userId !== userId) matches = false;
       if (action && entry.action !== action) matches = false;
+      if (allowedActions && !allowedActions.has(entry.action)) matches = false;
       if (entity && entry.entity !== entity) matches = false;
       if (entityId && entry.entityId !== entityId) matches = false;
 

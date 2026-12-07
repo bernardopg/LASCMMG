@@ -4,381 +4,223 @@ import {
   FaAward,
   FaCalendarAlt,
   FaChartBar,
-  FaEye,
+  FaClock,
   FaGamepad,
   FaGem,
-  FaPlay,
   FaSitemap,
   FaTrophy,
-  FaUserPlus,
   FaUsers,
 } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
-import { Button, Card } from '../components/ui';
-import { useMessage } from '../context/MessageContext';
 import { useTournament } from '../context/TournamentContext';
-import api from '../services/api';
+import { getLeagueSummary } from '../services/api';
 import { formatBracketType } from '../utils/tournamentLabels';
 
-const formatNumber = (num) => {
-  if (num === null || num === undefined) return '0';
-  if (num >= 1000000) {
-    return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-  }
-  if (num >= 1000) {
-    return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
-  }
-  return num.toString();
+const numberFormat = new Intl.NumberFormat('pt-BR');
+const currencyFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const formatFee = (fee) => {
+  const value = Number(fee);
+  if (fee === null || fee === undefined || fee === '' || Number.isNaN(value)) return 'A definir';
+  return value === 0 ? 'Grátis' : currencyFormat.format(value);
 };
 
-const StatCard = ({ title, value, icon, color = 'primary', description, loading = false }) => {
-  const IconComponent = icon;
-  const colorClasses = {
-    primary: 'bg-gradient-to-r from-green-600 to-green-700',
-    secondary: 'bg-gradient-to-r from-lime-500 to-lime-600',
-    accent: 'bg-gradient-to-r from-amber-500 to-amber-600',
-    warning: 'bg-gradient-to-r from-orange-500 to-orange-600',
-    default: 'bg-gradient-to-r from-gray-500 to-gray-600',
-  };
-  const selectedColor = colorClasses[color] || colorClasses.default;
+const formatDate = (date) =>
+  date
+    ? new Date(date).toLocaleDateString('pt-BR', {
+        timeZone: 'UTC',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : 'Data a definir';
 
-  return (
-    <Card variant="default" padding="md">
-      <div className="flex items-start justify-between mb-4">
-        <div className={`p-3 rounded-xl ${selectedColor} shadow-lg`}>
-          <IconComponent className="w-6 h-6 text-white" />
-        </div>
-      </div>
-      {loading ? (
-        <div className="space-y-3">
-          <div className="h-8 bg-slate-700 animate-pulse rounded-xl" />
-          <div className="h-5 bg-slate-600 animate-pulse rounded-lg w-3/4" />
-        </div>
-      ) : (
-        <>
-          <h3 className="text-lg font-bold text-slate-300 mb-2">{title}</h3>
-          <div className="mb-3">
-            <span className="text-3xl font-black text-green-400 block leading-none">
-              {formatNumber(value)}
-            </span>
-          </div>
-          <p className="text-sm font-medium text-slate-400">{description}</p>
-        </>
-      )}
-    </Card>
-  );
+const STATUS_STYLES = {
+  'Em Andamento': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+  Pendente: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+  Concluído: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+  Cancelado: 'bg-red-500/15 text-red-300 border-red-500/40',
 };
 
-const HeroSection = ({ generalStats }) => {
-  return (
-    <section className="relative rounded-3xl mb-12 bg-gradient-to-br from-green-900 via-green-800 to-amber-900 p-8 text-white">
-      <div className="text-center">
-        <div className="inline-flex items-center bg-white/15 rounded-full px-6 py-3 mb-8 border border-white/20">
-          <span className="text-lg font-bold">Sistema LASCMMG v2.1</span>
-        </div>
+const actionBase =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900';
 
-        <h1 className="text-5xl md:text-6xl font-black mb-6 leading-tight">
-          <span className="block">Liga Acadêmica</span>
-          <span className="block text-amber-300">SINUCA CMMG</span>
-        </h1>
-
-        <p className="text-xl text-white/90 mb-12 max-w-4xl mx-auto leading-relaxed font-medium">
-          Plataforma completa de gerenciamento de torneios com{' '}
-          <span className="text-amber-300 font-bold">chaveamentos automáticos</span>,{' '}
-          <span className="text-green-300 font-bold">estatísticas em tempo real</span> e{' '}
-          <span className="text-lime-300 font-bold">controle total</span> de competições.
-        </p>
-
-        <div className="flex flex-wrap justify-center gap-6 mb-16">
-          <Link to="/brackets">
-            <Button
-              variant="primary"
-              size="lg"
-              leftIcon={<FaPlay />}
-              rightIcon={<FaArrowRight />}
-              className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700"
-            >
-              Ver Chaveamentos
-            </Button>
-          </Link>
-
-          <Link to="/stats">
-            <Button
-              variant="outline"
-              size="lg"
-              leftIcon={<FaChartBar />}
-              className="bg-white/10 border-white/30 hover:bg-white/20"
-            >
-              Estatísticas
-            </Button>
-          </Link>
-
-          <Link to="/tournaments">
-            <Button
-              variant="outline"
-              size="lg"
-              leftIcon={<FaTrophy />}
-              className="border-green-400/50 hover:bg-green-500/20"
-            >
-              Torneios
-            </Button>
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-3 gap-8 max-w-2xl mx-auto">
-          {[
-            {
-              label: 'Torneios',
-              value: formatNumber(generalStats.tournaments || 0),
-              icon: FaTrophy,
-            },
-            { label: 'Jogadores', value: formatNumber(generalStats.players || 0), icon: FaUsers },
-            { label: 'Partidas', value: formatNumber(generalStats.matches || 0), icon: FaGamepad },
-          ].map((stat) => (
-            <div key={stat.label} className="text-center">
-              <div className="p-4 rounded-2xl bg-white/10 border border-white/20 mb-3">
-                <stat.icon className="w-8 h-8 mx-auto text-amber-300" />
-              </div>
-              <div className="text-3xl font-black text-white mb-1">{stat.value}</div>
-              <div className="text-sm text-white/70 font-medium uppercase">{stat.label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-};
-
-const CurrentTournament = ({ currentTournament }) => {
-  if (!currentTournament) return null;
-
-  return (
-    <section className="mb-12">
-      <div className="flex items-center justify-between mb-8">
-        <h2 className="text-4xl font-black text-green-400 flex items-center">
-          <FaTrophy className="text-amber-500 mr-4" />
-          Torneio em Destaque
-        </h2>
-        <Link
-          to={`/tournaments/${currentTournament.id}`}
-          className="px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 flex items-center space-x-2"
-        >
-          <span>Ver Detalhes</span>
-          <FaArrowRight className="w-4 h-4" />
-        </Link>
-      </div>
-
-      <div className="bg-gradient-to-br from-slate-800/90 to-slate-900/90 backdrop-blur-md rounded-2xl border border-slate-700/50 shadow-2xl">
-        <div className="p-8 bg-gradient-to-br from-green-900/20 via-amber-900/10 to-lime-900/10 border-b border-slate-700/50">
-          <div className="grid lg:grid-cols-2 gap-8 items-center">
-            <div>
-              <h3 className="text-3xl font-black text-green-400 mb-4">{currentTournament.name}</h3>
-              <p className="text-lg text-slate-300 leading-relaxed">
-                {currentTournament.description ||
-                  'Competição oficial da Liga Acadêmica de Sinuca da CMMG'}
-              </p>
-            </div>
-
-            <div className="flex flex-col items-end space-y-4">
-              <span
-                className={`inline-flex items-center gap-1.5 px-6 py-3 rounded-full text-base font-bold uppercase border shadow-lg ${
-                  currentTournament.status === 'Em Andamento'
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                    : currentTournament.status === 'Pendente'
-                      ? 'bg-orange-500/20 text-orange-300 border-orange-500/40'
-                      : 'bg-green-500/20 text-green-300 border-green-500/40'
-                }`}
-              >
-                {currentTournament.status || 'Ativo'}
-              </span>
-
-              <div className="flex items-center space-x-3 text-slate-400">
-                <FaCalendarAlt className="w-5 h-5" />
-                <span className="font-medium">
-                  {currentTournament.date
-                    ? new Date(currentTournament.date).toLocaleDateString('pt-BR', {
-                        timeZone: 'UTC',
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })
-                    : 'Data a definir'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-8">
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
-            {[
-              {
-                label: 'Participantes',
-                value: currentTournament.num_players_expected || 'N/A',
-                icon: FaUsers,
-                color: 'from-emerald-600 to-emerald-700',
-                textColor: 'text-emerald-300',
-              },
-              {
-                label: 'Formato',
-                value: formatBracketType(currentTournament.bracket_type, 'Eliminatória'),
-                icon: FaSitemap,
-                color: 'from-lime-500 to-lime-600',
-                textColor: 'text-lime-300',
-              },
-              {
-                label: 'Inscrição',
-                value:
-                  currentTournament.entry_fee !== null && currentTournament.entry_fee !== undefined
-                    ? `R$ ${currentTournament.entry_fee.toFixed(2)}`
-                    : 'GRÁTIS',
-                icon: FaGem,
-                color: 'from-amber-500 to-amber-600',
-                textColor: 'text-amber-300',
-              },
-              {
-                label: 'Premiação',
-                value: currentTournament.prize_pool || 'A definir',
-                icon: FaAward,
-                color: 'from-cyan-500 to-cyan-600',
-                textColor: 'text-cyan-300',
-              },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className="text-center p-6 rounded-2xl bg-gradient-to-br from-slate-800/60 to-slate-900/60 backdrop-blur-sm border border-slate-700/50 hover:border-slate-600/70 hover:-translate-y-1 transition-all duration-300"
-              >
-                <div
-                  className={`inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-r ${stat.color} shadow-lg mb-4`}
-                >
-                  <stat.icon className="w-7 h-7 text-white" />
-                </div>
-                <div className={`text-2xl font-black ${stat.textColor} mb-2`}>{stat.value}</div>
-                <div className="text-sm font-bold text-slate-400 uppercase tracking-wide">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-4">
-            <Link
-              to={`/tournaments/${currentTournament.id}/bracket`}
-              className="px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 flex items-center space-x-3"
-            >
-              <FaEye className="w-5 h-5" />
-              <span>Ver Chaveamento</span>
-              <FaArrowRight className="w-4 h-4" />
-            </Link>
-
-            <Link
-              to={`/tournaments/${currentTournament.id}`}
-              className="px-6 py-3 bg-gradient-to-r from-lime-500 to-lime-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 flex items-center space-x-3"
-            >
-              <FaUserPlus className="w-5 h-5" />
-              <span>Ver Torneio</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-const GeneralStatsSection = ({ generalStats, statsLoading }) => {
-  const statsData = [
-    {
-      title: 'Jogadores Ativos',
-      value: generalStats.players || 0,
-      icon: FaUsers,
-      color: 'primary',
-      description: 'Total de atletas competindo na liga.',
-      loading: statsLoading,
-    },
-    {
-      title: 'Partidas Realizadas',
-      value: generalStats.matches || 0,
-      icon: FaGamepad,
-      color: 'secondary',
-      description: 'Confrontos emocionantes já disputados.',
-      loading: statsLoading,
-    },
-    {
-      title: 'Torneios Organizados',
-      value: generalStats.tournaments || 0,
-      icon: FaTrophy,
-      color: 'accent',
-      description: 'Eventos que marcaram nossa história.',
-      loading: statsLoading,
-    },
+const HeroSection = ({ summary, loading }) => {
+  const stats = [
+    { label: 'Torneios', value: summary?.tournaments, icon: FaTrophy },
+    { label: 'Jogadores', value: summary?.players, icon: FaUsers },
+    { label: 'Partidas jogadas', value: summary?.matchesPlayed, icon: FaGamepad },
+    { label: 'Partidas a jogar', value: summary?.pendingMatches, icon: FaClock },
   ];
 
   return (
-    <section className="mb-12">
-      <div className="flex items-center justify-between mb-8">
-        <h2 className="text-3xl font-black text-green-400 flex items-center">
-          <FaChartBar className="text-amber-400 mr-4" />
-          Estatísticas Gerais
-        </h2>
+    <section className="relative overflow-hidden rounded-3xl border border-green-700/40 bg-gradient-to-br from-green-900 via-green-800 to-amber-900 px-5 py-10 text-white sm:px-10 sm:py-14">
+      <div className="mx-auto max-w-3xl text-center">
+        <p className="mb-5 inline-flex rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white/90">
+          Liga Acadêmica de Sinuca da CMMG
+        </p>
+        <h1 className="text-3xl font-black leading-tight sm:text-5xl lg:text-6xl">
+          <span className="block">Liga Acadêmica</span>
+          <span className="block text-amber-300">Sinuca CMMG</span>
+        </h1>
+        <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-white/85 sm:text-lg">
+          Chaveamentos automáticos, placares e estatísticas dos torneios da liga em um só lugar.
+        </p>
+
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <Link
+            to="/brackets"
+            className={`${actionBase} bg-amber-500 text-slate-900 hover:bg-amber-400 focus-visible:ring-amber-300`}
+          >
+            <FaSitemap aria-hidden="true" /> Ver chaveamentos
+          </Link>
+          <Link
+            to="/tournaments"
+            className={`${actionBase} border border-white/30 bg-white/10 hover:bg-white/20 focus-visible:ring-white`}
+          >
+            <FaTrophy aria-hidden="true" /> Torneios
+          </Link>
+          <Link
+            to="/stats"
+            className={`${actionBase} border border-white/30 bg-white/10 hover:bg-white/20 focus-visible:ring-white`}
+          >
+            <FaChartBar aria-hidden="true" /> Estatísticas
+          </Link>
+        </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
-        {statsData.map((stat) => (
-          <StatCard key={stat.title} {...stat} />
+
+      <dl className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {stats.map(({ label, value, icon: Icon }) => (
+          <div
+            key={label}
+            className="flex min-w-0 flex-col items-center rounded-2xl border border-white/15 bg-black/15 px-3 py-4 text-center"
+          >
+            <Icon className="mb-2 h-6 w-6 text-amber-300" aria-hidden="true" />
+            <dd className="text-2xl font-black sm:text-3xl" aria-busy={loading}>
+              {loading ? '—' : numberFormat.format(value || 0)}
+            </dd>
+            <dt className="mt-1 text-xs font-medium uppercase tracking-wide text-white/75">
+              {label}
+            </dt>
+          </div>
         ))}
-      </div>
+      </dl>
+    </section>
+  );
+};
+
+const FeaturedTournament = ({ tournament }) => {
+  if (!tournament) {
+    return (
+      <section className="rounded-2xl border border-slate-700 bg-slate-800/60 p-6 text-center text-slate-300">
+        Nenhum torneio cadastrado ainda.
+      </section>
+    );
+  }
+
+  const facts = [
+    {
+      label: 'Participantes',
+      value: tournament.num_players_expected || 'A definir',
+      icon: FaUsers,
+    },
+    { label: 'Formato', value: formatBracketType(tournament.bracket_type), icon: FaSitemap },
+    { label: 'Inscrição', value: formatFee(tournament.entry_fee), icon: FaGem },
+    { label: 'Premiação', value: tournament.prize_pool || 'A definir', icon: FaAward },
+  ];
+
+  return (
+    <section aria-labelledby="featured-title">
+      <h2
+        id="featured-title"
+        className="mb-4 flex items-center gap-3 text-xl font-bold text-slate-100 sm:text-2xl"
+      >
+        <FaTrophy className="shrink-0 text-amber-400" aria-hidden="true" />
+        Torneio em destaque
+      </h2>
+
+      <article className="overflow-hidden rounded-2xl border border-slate-700 bg-slate-800/70 shadow-xl">
+        <header className="flex flex-col gap-4 border-b border-slate-700 bg-gradient-to-br from-green-900/25 to-slate-900/30 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-7">
+          <div className="min-w-0">
+            <h3 className="break-words text-2xl font-black text-green-400 sm:text-3xl">
+              {tournament.name}
+            </h3>
+            {tournament.description && (
+              <p className="mt-2 text-slate-300">{tournament.description}</p>
+            )}
+            <p className="mt-3 flex items-center gap-2 text-sm text-slate-400">
+              <FaCalendarAlt aria-hidden="true" /> {formatDate(tournament.date)}
+            </p>
+          </div>
+          <span
+            className={`inline-flex shrink-0 self-start rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-wide ${
+              STATUS_STYLES[tournament.status] || 'border-slate-600 text-slate-300'
+            }`}
+          >
+            {tournament.status || 'Sem status'}
+          </span>
+        </header>
+
+        <dl className="grid grid-cols-1 gap-3 p-5 min-[420px]:grid-cols-2 sm:p-7 xl:grid-cols-4">
+          {facts.map(({ label, value, icon: Icon }) => (
+            <div
+              key={label}
+              className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-700 bg-slate-900/40 p-4"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-600/20 text-green-300">
+                <Icon aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  {label}
+                </dt>
+                <dd className="truncate text-base font-bold text-slate-100" title={String(value)}>
+                  {value}
+                </dd>
+              </div>
+            </div>
+          ))}
+        </dl>
+
+        <div className="flex flex-col gap-3 border-t border-slate-700 p-5 sm:flex-row sm:p-7">
+          <Link
+            to={`/brackets/${tournament.id}`}
+            className={`${actionBase} bg-green-600 text-white hover:bg-green-500 focus-visible:ring-green-400`}
+          >
+            <FaSitemap aria-hidden="true" /> Ver chaveamento
+          </Link>
+          <Link
+            to={`/tournaments/${tournament.id}`}
+            className={`${actionBase} border border-slate-600 text-slate-200 hover:border-green-500 hover:text-green-300 focus-visible:ring-green-400`}
+          >
+            Detalhes do torneio <FaArrowRight aria-hidden="true" />
+          </Link>
+        </div>
+      </article>
     </section>
   );
 };
 
 const Home = () => {
   const { currentTournament } = useTournament();
-  const { showError } = useMessage();
-  const [generalStats, setGeneralStats] = useState({
-    players: 0,
-    matches: 0,
-    tournaments: 0,
-  });
-  const [statsLoading, setStatsLoading] = useState(true);
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchGeneralStats = async () => {
-      setStatsLoading(true);
-      try {
-        const response = await api.get('/api/system/stats');
-        if (response.data && response.data.success) {
-          const stats = response.data.stats;
-          setGeneralStats({
-            players: stats.entities?.players || 0,
-            matches: stats.entities?.matches || 0,
-            tournaments: stats.tournaments?.total || 0,
-          });
-        } else {
-          setGeneralStats({
-            players: 0,
-            matches: 0,
-            tournaments: 0,
-          });
-        }
-      } catch (err) {
-        console.error('Erro ao buscar estatísticas gerais:', err);
-        showError('Erro ao carregar estatísticas');
-        setGeneralStats({
-          players: 0,
-          matches: 0,
-          tournaments: 0,
-        });
-      }
-      setStatsLoading(false);
+    let active = true;
+    getLeagueSummary()
+      .then((data) => active && setSummary(data))
+      .catch(() => active && setSummary(null))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
     };
-
-    fetchGeneralStats();
-  }, [showError]);
+  }, []);
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <HeroSection generalStats={generalStats} />
-      <CurrentTournament currentTournament={currentTournament} />
-      <GeneralStatsSection generalStats={generalStats} statsLoading={statsLoading} />
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-10">
+      <HeroSection summary={summary} loading={loading} />
+      <FeaturedTournament tournament={currentTournament} />
     </div>
   );
 };
