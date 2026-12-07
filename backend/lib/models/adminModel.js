@@ -231,10 +231,9 @@ async function _handleFileBasedAdminAuthAndMigration(username, password, ipAddre
       },
       `File-based auth: User ${username} not in DB and admin_credentials.json not found.`
     );
-    // Consistent with DB not found, throw error to indicate no admin config.
-    // Or, return a specific failure if this path is considered a "soft" failure.
-    // For now, throwing to indicate system misconfiguration if file is expected.
-    throw new Error('Credenciais de administrador não configuradas no sistema (arquivo ausente).');
+    // Usuário inexistente e sem arquivo legado: é uma falha de login comum.
+    // Devolver erro interno aqui respondia 500 e revelava quais contas existem.
+    return { success: false, message: 'Credenciais inválidas.' };
   }
 
   let fileCredentials;

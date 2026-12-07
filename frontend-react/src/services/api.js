@@ -10,15 +10,12 @@
  * @lastUpdated 2025-05-23
  */
 
-/* eslint-env browser */
 import axios from 'axios';
 import {
   ensureCsrfTokenInternal,
-  getCurrentCsrfToken,
   clearCsrfToken as clearCsrfState, // Renamed to avoid conflict if any
   getCsrfErrorRetryCount,
   incrementCsrfErrorRetryCount,
-  resetCsrfErrorRetryCount,
   isCsrfRetryLimitExceeded,
   CSRF_ERROR_RETRY_MAX, // Import for logging
 } from './csrfService';
@@ -95,7 +92,6 @@ api.interceptors.request.use(
     config._requestId = requestId;
 
     const protectedMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
-    const localCurrentCsrfToken = getCurrentCsrfToken(); // Get token from service
 
     // Add CSRF token to mutating requests
     if (protectedMethods.includes(config.method.toUpperCase())) {
@@ -383,15 +379,13 @@ export const updateTournamentAdmin = async (tournamentId, tournamentData) => {
   const editableFields = {
     name: `/api/tournaments/${tournamentId}/name`,
     description: `/api/tournaments/${tournamentId}/description`,
-    date: `/api/tournaments/${tournamentId}/date`, // Assuming backend has this, if not, it needs to be added or handled
+    date: `/api/tournaments/${tournamentId}/date`,
     status: `/api/tournaments/${tournamentId}/status`,
     entry_fee: `/api/tournaments/${tournamentId}/entry_fee`,
     prize_pool: `/api/tournaments/${tournamentId}/prize_pool`,
     rules: `/api/tournaments/${tournamentId}/rules`,
-    // num_players_expected and bracket_type might not have dedicated PATCH routes
-    // and might be part of a general PUT /api/admin/tournaments/:tournamentId if that exists
-    // or require a different handling strategy.
-    // For now, only handling fields with known specific PATCH routes.
+    bracket_type: `/api/tournaments/${tournamentId}/bracket_type`,
+    num_players_expected: `/api/tournaments/${tournamentId}/num_players_expected`,
   };
 
   let success = true;
@@ -404,7 +398,7 @@ export const updateTournamentAdmin = async (tournamentId, tournamentData) => {
         try {
           await api.patch(editableFields[field], { [field]: tournamentData[field] });
         } catch (error) {
-          console.error(`Error updating tournament field ${field}:`, error);
+          console.error('Error updating tournament field %s:', field, error);
           success = false;
           errors.push({ field, message: error.response?.data?.message || error.message });
         }
@@ -430,7 +424,7 @@ export const updateTournamentAdmin = async (tournamentId, tournamentData) => {
       errors,
     };
   } catch (error) {
-    console.error(`Error fetching tournament details after update for ${tournamentId}:`, error);
+    console.error('Error fetching tournament details after update for %s:', tournamentId, error);
     return {
       success: false,
       tournament: null,

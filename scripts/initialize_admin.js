@@ -58,6 +58,15 @@ async function initializeAdmin() {
   const args = getArgs();
   let adminConfig = {};
 
+  // As contas --default e --test usam senhas fixas e públicas neste repositório.
+  if ((args.default || args.test) && process.env.NODE_ENV === 'production') {
+    console.error(
+      'Erro: --default e --test não podem ser usados em produção. Use --username e --password.'
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   // Determinar qual configuração usar com base nos argumentos
   if (args.default) {
     adminConfig = { ...DEFAULT_ADMIN };

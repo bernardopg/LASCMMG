@@ -21,8 +21,16 @@ const SecurityHoneypots = () => {
   const fetchConfig = useCallback(async () => {
     setLoadingConfig(true);
     try {
+      // A API responde { success, config } com nomes em camelCase; o formulário
+      // usa os nomes aceitos pelo endpoint de gravação.
       const data = await getHoneypotConfig();
-      setConfig(data);
+      const settings = data?.config || data || {};
+      setConfig({
+        threshold: settings.detectionThreshold ?? settings.threshold,
+        block_duration_hours: settings.blockDurationHours ?? settings.block_duration_hours,
+        whitelist_ips: settings.ipWhitelist ?? settings.whitelist_ips,
+        activityWindowMinutes: settings.activityWindowMinutes,
+      });
     } catch (error) {
       showError(
         // Corrigido
@@ -74,9 +82,10 @@ const SecurityHoneypots = () => {
           .split('\n')
           .map((ip) => ip.trim())
           .filter((ip) => ip);
-        // Basic IPv4 regex, can be improved
-        const ipRegex = /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/;
-        return ips.every((ip) => ipRegex.test(ip));
+        // Aceita IPv4 e IPv6 (a whitelist padrão inclui ::1); o servidor valida de novo.
+        const ipv4 = /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/;
+        const ipv6 = /^(?=.*:)[0-9a-fA-F:.]{2,45}$/;
+        return ips.every((ip) => ipv4.test(ip) || ipv6.test(ip));
       }
     ),
   });
@@ -171,7 +180,7 @@ const SecurityHoneypots = () => {
             onSubmit={handleSaveConfig}
             enableReinitialize
           >
-            {({ isSubmitting, dirty, isValid, formik }) => (
+            {({ isSubmitting, dirty, isValid, errors, touched }) => (
               <Form className="space-y-6">
                 <div>
                   <label htmlFor="threshold" className={labelClasses}>
@@ -181,7 +190,7 @@ const SecurityHoneypots = () => {
                     type="number"
                     name="threshold"
                     id="threshold"
-                    className={`${inputBaseClasses} ${formik.errors.threshold && formik.touched.threshold ? inputErrorClasses : 'border-slate-600'}`} // Usa formik.errors e formik.touched
+                    className={`${inputBaseClasses} ${errors.threshold && touched.threshold ? inputErrorClasses : 'border-slate-600'}`}
                   />
                   <ErrorMessage name="threshold" component="div" className={errorMessageClasses} />
                   <p className="text-xs text-slate-400 mt-1">
@@ -197,7 +206,7 @@ const SecurityHoneypots = () => {
                     type="number"
                     name="block_duration_hours"
                     id="block_duration_hours"
-                    className={`${inputBaseClasses} ${formik.errors.block_duration_hours && formik.touched.block_duration_hours ? inputErrorClasses : 'border-slate-600'}`} // Usa formik.errors e formik.touched
+                    className={`${inputBaseClasses} ${errors.block_duration_hours && touched.block_duration_hours ? inputErrorClasses : 'border-slate-600'}`}
                   />
                   <ErrorMessage
                     name="block_duration_hours"
@@ -217,7 +226,7 @@ const SecurityHoneypots = () => {
                     name="whitelist"
                     id="whitelist"
                     rows="4"
-                    className={`${inputBaseClasses} ${formik.errors.whitelist && formik.touched.whitelist ? inputErrorClasses : 'border-slate-600'}`} // Usa formik.errors e formik.touched
+                    className={`${inputBaseClasses} ${errors.whitelist && touched.whitelist ? inputErrorClasses : 'border-slate-600'}`}
                     placeholder="127.0.0.1&#10;192.168.1.100"
                   />
                   <ErrorMessage name="whitelist" component="div" className={errorMessageClasses} />

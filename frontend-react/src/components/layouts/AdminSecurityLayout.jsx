@@ -47,7 +47,7 @@ const AdminSecuritySidebar = memo(() => {
 
   return (
     <aside
-      className="w-64 bg-slate-800 text-slate-200 min-h-screen flex flex-col border-r border-slate-700"
+      className="w-64 shrink-0 bg-slate-800 text-slate-200 flex flex-col border-r border-slate-700"
       role="navigation"
       aria-label="Menu de segurança"
     >
@@ -110,7 +110,7 @@ AdminSecuritySidebar.displayName = 'AdminSecuritySidebar';
 
 const AdminSecurityLayout = ({ children }) => {
   return (
-    <div className="flex min-h-screen bg-slate-900">
+    <div className="flex min-h-full bg-slate-900 rounded-xl overflow-hidden">
       <AdminSecuritySidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Optional Header */}
@@ -124,13 +124,13 @@ const AdminSecurityLayout = ({ children }) => {
         </header>
 
         {/* Main Content */}
-        <main
-          className="flex-1 overflow-y-auto p-6 bg-slate-50"
-          role="main"
-          aria-label="Conteúdo principal do painel de segurança"
+        {/* O <main> da página já vem do AppLayout; aqui é só uma região. */}
+        <section
+          className="flex-1 overflow-y-auto p-6 bg-slate-900"
+          aria-label="Conteúdo do painel de segurança"
         >
           {children}
-        </main>
+        </section>
       </div>
     </div>
   );

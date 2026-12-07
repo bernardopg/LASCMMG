@@ -1,5 +1,16 @@
 import { FaCrown, FaGamepad, FaTrophy } from 'react-icons/fa';
 
+/**
+ * O SQLite grava CURRENT_TIMESTAMP em UTC como "AAAA-MM-DD HH:MM:SS", sem
+ * fuso. Sem o sufixo Z o navegador leria esse valor como horário local.
+ */
+function parseServerTimestamp(value) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) {
+    return new Date(`${value.replace(' ', 'T')}Z`);
+  }
+  return new Date(value);
+}
+
 const ScoreCard = ({ score }) => {
   const getWinnerStyle = (winnerName, playerName) => {
     if (winnerName === playerName) {
@@ -35,11 +46,11 @@ const ScoreCard = ({ score }) => {
               </div>
               <div>
                 <p className="text-lg font-black text-lime-300">
-                  {score.round || 'Partida Amistosa'}
+                  {score.round || score.match_round || 'Partida Amistosa'}
                 </p>
                 <p className="text-sm text-slate-400">
                   {score.completed_at
-                    ? new Date(score.completed_at).toLocaleDateString('pt-BR', {
+                    ? parseServerTimestamp(score.completed_at).toLocaleDateString('pt-BR', {
                         day: '2-digit',
                         month: '2-digit',
                         year: 'numeric',

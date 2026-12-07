@@ -141,7 +141,12 @@ const Dashboard = () => {
               <div className="flex items-center space-x-4 text-sm text-slate-500">
                 <span>Status: {currentTournament.status || 'Ativo'}</span>
                 {currentTournament.date && (
-                  <span>Data: {new Date(currentTournament.date).toLocaleDateString('pt-BR')}</span>
+                  <span>
+                    Data:{' '}
+                    {new Date(currentTournament.date).toLocaleDateString('pt-BR', {
+                      timeZone: 'UTC',
+                    })}
+                  </span>
                 )}
               </div>
             </div>

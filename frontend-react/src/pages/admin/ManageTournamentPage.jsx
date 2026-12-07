@@ -67,7 +67,9 @@ const ManageTournamentPage = () => {
       // A more robust way would be a dedicated endpoint or ensuring the filter works as expected.
       // Updated to pass null instead of 'NULL'
       const adminPlayersData = await getAdminPlayers({ filters: { tournament_id: null } });
-      setGlobalPlayers(adminPlayersData.players || []);
+      // O filtro por tournament_id nulo não é aplicado pela API, então os
+      // jogadores já vinculados a algum torneio são retirados aqui.
+      setGlobalPlayers((adminPlayersData.players || []).filter((gp) => !gp.tournament_id));
     } catch (err) {
       showError(`Erro ao carregar dados do torneio: ${err.response?.data?.message || err.message}`);
       setTournament(null);
@@ -279,7 +281,8 @@ const ManageTournamentPage = () => {
           <ul className="list-disc list-inside pl-5 space-y-1 text-slate-300">
             {players.map((p) => (
               <li key={p.id} className="text-sm">
-                {p.name} {p.nickname ? `(${p.nickname})` : ''} - ID: {p.id}
+                {p.name || p.PlayerName}{' '}
+                {p.nickname || p.Nickname ? `(${p.nickname || p.Nickname})` : ''} - ID: {p.id}
               </li>
             ))}
           </ul>
@@ -291,10 +294,41 @@ const ManageTournamentPage = () => {
       <div className={cardBaseClasses}>
         <h2 className="text-xl font-semibold mb-4 text-slate-100">Partidas e Resultados</h2>
         {bracketState && bracketState.matches && Object.keys(bracketState.matches).length > 0 ? (
-          <p className="text-slate-300">
-            Chaveamento gerado. (Visualização detalhada e gerenciamento de partidas aqui - Em
-            desenvolvimento)
-          </p>
+          <ul className="divide-y divide-slate-700">
+            {Object.entries(bracketState.matches)
+              .sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10))
+              .map(([matchKey, match]) => {
+                const [first, second] = match.players || [];
+                const ready = Boolean(first?.db_id && second?.db_id);
+                const hasScore = Array.isArray(match.score) && match.score[0] != null;
+                return (
+                  <li
+                    key={matchKey}
+                    className="py-3 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-slate-100">
+                        #{matchKey} · {match.roundName || 'Rodada'}: {first?.name || 'A definir'} vs{' '}
+                        {second?.name || 'A definir'}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {hasScore ? `Placar: ${match.score[0]} x ${match.score[1]}` : 'Pendente'}
+                      </p>
+                    </div>
+                    {ready ? (
+                      <Link
+                        to={`/admin/tournaments/${tournamentId}/matches/${matchKey}/score`}
+                        className="text-sm font-semibold text-lime-400 hover:text-lime-300"
+                      >
+                        {hasScore ? 'Editar placar' : 'Lançar placar'}
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-slate-500">Aguardando jogadores</span>
+                    )}
+                  </li>
+                );
+              })}
+          </ul>
         ) : tournament.status !== 'Pendente' ? (
           <p className="text-slate-400">
             Chaveamento ainda não gerado ou não disponível para este status.

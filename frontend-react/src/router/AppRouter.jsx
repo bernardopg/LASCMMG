@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import ProtectedRoute from '../components/router/ProtectedRoute';
 import ErrorBoundary from '../components/ui/feedback/ErrorBoundary';
 import { LoadingSpinner } from '../components/ui/loading';
@@ -35,6 +35,13 @@ const AdminTournamentListPage = lazy(() => import('../pages/admin/AdminTournamen
 const AdminTournamentDetailPage = lazy(() => import('../pages/admin/AdminTournamentDetailPage'));
 const AdminUserManagementPage = lazy(() => import('../pages/admin/AdminUserManagementPage'));
 const AdminSecurityPage = lazy(() => import('../pages/admin/AdminSecurityPage'));
+const AdminSecurityLayout = lazy(() => import('../components/layouts/AdminSecurityLayout'));
+const SecurityOverview = lazy(() => import('../pages/admin/security/SecurityOverview'));
+const SecurityHoneypots = lazy(() => import('../pages/admin/security/SecurityHoneypots'));
+const SecurityThreatAnalytics = lazy(
+  () => import('../pages/admin/security/SecurityThreatAnalytics')
+);
+const SecurityBlockedIPs = lazy(() => import('../pages/admin/security/SecurityBlockedIPs'));
 const AdminReportsPage = lazy(() => import('../pages/admin/AdminReportsPage'));
 const AdminActivityLogPage = lazy(() => import('../pages/admin/AdminActivityLogPage'));
 const AdminMatchSchedulePage = lazy(() => import('../pages/admin/AdminMatchSchedulePage'));
@@ -44,6 +51,15 @@ const CreateTournamentPage = lazy(() => import('../pages/admin/CreateTournamentP
 const AdminPlaceholderPage = lazy(() => import('../pages/admin/AdminPlaceholderPage'));
 const AdminPlayersPage = lazy(() => import('../pages/admin/PlayersPage'));
 const TrashPage = lazy(() => import('../pages/admin/TrashPage'));
+const ManageTournamentPage = lazy(() => import('../pages/admin/ManageTournamentPage'));
+const EditTournamentPage = lazy(() => import('../pages/admin/EditTournamentPage'));
+const EditPlayerPage = lazy(() => import('../pages/admin/EditPlayerPage'));
+
+// /tournaments/:id/bracket é um atalho antigo para a página de chaveamento.
+const BracketRedirect = () => {
+  const { tournamentId } = useParams();
+  return <Navigate to={`/brackets/${tournamentId}`} replace />;
+};
 const Dashboard = lazy(() => import('../pages/admin/Dashboard')); // Added Dashboard import
 
 /**
@@ -66,7 +82,9 @@ const PublicRoute = ({ children }) => {
   }
 
   if (currentUser) {
-    return <Navigate to="/" replace />;
+    // Logo após o login este redirecionamento concorre com o da tela de
+    // login; os dois precisam apontar para o mesmo destino.
+    return <Navigate to={currentUser.role === 'admin' ? '/admin' : '/'} replace />;
   }
 
   return <ErrorBoundary>{children}</ErrorBoundary>;
@@ -264,21 +282,21 @@ const AppRouter = ({
           <Route
             path="/add-score"
             element={
-              <ProtectedRoute>
+              <AdminRoute>
                 <AppLayout layoutProps={layoutProps}>
                   <AddScoreLandingPage />
                 </AppLayout>
-              </ProtectedRoute>
+              </AdminRoute>
             }
           />
           <Route
             path="/add-score/:matchId"
             element={
-              <ProtectedRoute>
+              <AdminRoute>
                 <AppLayout layoutProps={layoutProps}>
                   <AddScorePage />
                 </AppLayout>
-              </ProtectedRoute>
+              </AdminRoute>
             }
           />
 
@@ -430,11 +448,18 @@ const AppRouter = ({
             element={
               <AdminRoute>
                 <AppLayout layoutProps={layoutProps}>
-                  <AdminSecurityPage />
+                  <AdminSecurityLayout>
+                    <AdminSecurityPage />
+                  </AdminSecurityLayout>
                 </AppLayout>
               </AdminRoute>
             }
-          />
+          >
+            <Route index element={<SecurityOverview />} />
+            <Route path="honeypots" element={<SecurityHoneypots />} />
+            <Route path="threat-analytics" element={<SecurityThreatAnalytics />} />
+            <Route path="blocked-ips" element={<SecurityBlockedIPs />} />
+          </Route>
           <Route
             path="/admin/reports"
             element={
@@ -487,6 +512,79 @@ const AppRouter = ({
               </AdminRoute>
             }
           />
+
+          <Route
+            path="/admin/tournaments/:id/manage"
+            element={
+              <AdminRoute>
+                <AppLayout layoutProps={layoutProps}>
+                  <ManageTournamentPage />
+                </AppLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/tournaments/:id/edit"
+            element={
+              <AdminRoute>
+                <AppLayout layoutProps={layoutProps}>
+                  <EditTournamentPage />
+                </AppLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/tournaments/edit/:id"
+            element={
+              <AdminRoute>
+                <AppLayout layoutProps={layoutProps}>
+                  <EditTournamentPage />
+                </AppLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/players/:id/edit"
+            element={
+              <AdminRoute>
+                <AppLayout layoutProps={layoutProps}>
+                  <EditPlayerPage />
+                </AppLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/players/new"
+            element={
+              <AdminRoute>
+                <AppLayout layoutProps={layoutProps}>
+                  <CreatePlayerPage />
+                </AppLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/settings"
+            element={
+              <AdminRoute>
+                <AppLayout layoutProps={layoutProps}>
+                  <SettingsPage />
+                </AppLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/tournaments/:tournamentId/matches/:matchId/score"
+            element={
+              <AdminRoute>
+                <AppLayout layoutProps={layoutProps}>
+                  <AddScorePage />
+                </AppLayout>
+              </AdminRoute>
+            }
+          />
+          <Route path="/admin/scores" element={<Navigate to="/scores" replace />} />
+          <Route path="/tournaments/:tournamentId/bracket" element={<BracketRedirect />} />
 
           {/* Admin Fallback */}
           <Route

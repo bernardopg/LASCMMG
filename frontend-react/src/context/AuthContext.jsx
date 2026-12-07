@@ -346,7 +346,8 @@ export const AuthProvider = ({ children }) => {
   // and the credentials.
   const login = useCallback(
     async (apiLoginFunction, credentials, rememberMe = false) => {
-      setLoading(true);
+      // `loading` é só para a restauração inicial da sessão: ligá-lo aqui
+      // desmontava o app inteiro e apagava o formulário e a mensagem de erro.
       setError(null);
       try {
         // apiLoginFunction (e.g., api.loginUser) is expected to call
@@ -376,8 +377,6 @@ export const AuthProvider = ({ children }) => {
         // Ensure local auth state is cleared on login failure
         clearAuthData();
         throw err; // Re-throw for the UI component to handle
-      } finally {
-        setLoading(false);
       }
     },
     [handleLoginSuccessAndSetState, clearAuthData]

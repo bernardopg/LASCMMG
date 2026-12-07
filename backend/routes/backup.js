@@ -1,4 +1,5 @@
 const express = require('express');
+const fs = require('fs').promises;
 const router = express.Router();
 const { authMiddleware } = require('../lib/middleware/authMiddleware');
 const { roleMiddleware } = require('../lib/middleware/roleMiddleware');
@@ -181,6 +182,15 @@ router.post('/restore', async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Nome do arquivo de backup é obrigatório',
+      });
+    }
+
+    try {
+      backupManager.resolveBackupPath(backupFileName);
+    } catch {
+      return res.status(400).json({
+        success: false,
+        message: 'Nome de arquivo de backup inválido',
       });
     }
 
@@ -382,18 +392,15 @@ router.delete('/:fileName', async (req, res) => {
   try {
     const { fileName } = req.params;
 
-    if (!fileName || !fileName.startsWith('lascmmg_backup_')) {
+    let backupPath;
+    try {
+      backupPath = backupManager.resolveBackupPath(fileName);
+    } catch {
       return res.status(400).json({
         success: false,
         message: 'Nome de arquivo de backup inválido',
       });
     }
-
-    const backupManager = require('../lib/backup/backupManager');
-    const fs = require('fs').promises;
-    const path = require('path');
-
-    const backupPath = path.join(backupManager.backupDir, fileName);
 
     // Verificar se backup existe
     try {

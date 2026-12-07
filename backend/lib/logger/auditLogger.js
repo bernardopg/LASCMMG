@@ -171,41 +171,25 @@ function logAction(userId, action, entity, entityId, details = {}) {
 function updateAuditIndex(entry) {
   const { userId, action, entity, entityId, id, timestamp } = entry;
 
-  // Índice por usuário
-  if (!auditIndex.users[userId]) {
-    auditIndex.users[userId] = [];
-  }
-  auditIndex.users[userId].push({
-    id,
-    timestamp,
-    action,
-    entity,
-    entityId,
-  });
+  appendToIndex(auditIndex.users, userId, { id, timestamp, action, entity, entityId });
+  appendToIndex(auditIndex.actions, action, { id, timestamp, userId, entity, entityId });
+  appendToIndex(auditIndex.entities, `${entity}:${entityId}`, { id, timestamp, userId, action });
+}
 
-  // Índice por ação
-  if (!auditIndex.actions[action]) {
-    auditIndex.actions[action] = [];
+/**
+ * Acrescenta um item à lista de `bucket[key]`. As chaves vêm de dados da
+ * requisição (usuário, entidade), então nomes que alcançam o protótipo do
+ * objeto são recusados e só propriedades próprias são lidas.
+ */
+function appendToIndex(bucket, key, item) {
+  const safeKey = String(key);
+  if (safeKey === '__proto__' || safeKey === 'constructor' || safeKey === 'prototype') {
+    return;
   }
-  auditIndex.actions[action].push({
-    id,
-    timestamp,
-    userId,
-    entity,
-    entityId,
-  });
-
-  // Índice por entidade
-  const entityKey = `${entity}:${entityId}`;
-  if (!auditIndex.entities[entityKey]) {
-    auditIndex.entities[entityKey] = [];
+  if (!Object.hasOwn(bucket, safeKey) || !Array.isArray(bucket[safeKey])) {
+    bucket[safeKey] = [];
   }
-  auditIndex.entities[entityKey].push({
-    id,
-    timestamp,
-    userId,
-    action,
-  });
+  bucket[safeKey].push(item);
 }
 
 /**
@@ -451,9 +435,24 @@ function closeAudit() {
 }
 
 // API do módulo
+/**
+ * Forma curta de registrar um evento de sistema: log('evento', { userId, ...detalhes }).
+ */
+function log(action, details = {}) {
+  const { userId, ...rest } = details || {};
+  return logAction(
+    userId !== undefined && userId !== null ? String(userId) : 'system',
+    String(action).toUpperCase(),
+    'system',
+    String(action),
+    rest
+  );
+}
+
 module.exports = {
   initialize: initializeAudit,
   logAction,
+  log,
   queryAuditLog,
   verifyIntegrity: verifyAuditIntegrity,
   middleware: auditMiddleware,

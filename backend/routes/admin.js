@@ -1,10 +1,16 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer'); // For file uploads
+const Joi = require('joi');
+const fs = require('fs');
+const path = require('path');
+const csv = require('csv-parser');
+const { resolveInside } = require('../lib/utils/pathUtils');
 const { authMiddleware } = require('../lib/middleware/authMiddleware');
 const { roleMiddleware } = require('../lib/middleware/roleMiddleware'); // Import roleMiddleware
 const playerModel = require('../lib/models/playerModel');
 const scoreModel = require('../lib/models/scoreModel');
+const matchModel = require('../lib/models/matchModel');
 const tournamentModel = require('../lib/models/tournamentModel');
 const { logger } = require('../lib/logger/logger');
 const {
@@ -23,9 +29,64 @@ const {
 } = require('../lib/utils/validationUtils');
 const adminModel = require('../lib/models/adminModel'); // Import adminModel
 
+// Diretório fixo para uploads temporários de importação.
+const UPLOAD_DIR = path.resolve(__dirname, '..', '..', 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+/**
+ * Caminho do arquivo temporário gravado pelo multer, validado para ficar
+ * dentro de UPLOAD_DIR. O nome é gerado pelo multer (hex aleatório).
+ */
+function uploadedFilePath(file) {
+  if (!file || !/^[a-f0-9]{16,64}$/.test(file.filename)) {
+    throw new Error('Arquivo de upload inválido.');
+  }
+  return resolveInside(UPLOAD_DIR, file.filename);
+}
+
+/**
+ * Lê um CSV inteiro e devolve as linhas como objetos.
+ */
+function readCsvRows(filePath) {
+  return new Promise((resolve, reject) => {
+    const rows = [];
+    fs.createReadStream(filePath)
+      .on('error', reject)
+      .pipe(csv())
+      .on('data', (row) => rows.push(row))
+      .on('end', () => resolve(rows))
+      .on('error', reject);
+  });
+}
+
+// Criação de placar pelo admin: os mesmos campos da atualização, mais a partida.
+const adminScoreCreateBody = scoreUpdateSchema.body.keys({
+  match_id: Joi.number().integer().positive().required(),
+});
+
+/**
+ * Converte os campos da API de admin (score1/score2) para os do scoreModel.
+ */
+function toScoreModelFields(body) {
+  return {
+    match_id: body.match_id,
+    player1_score: body.score1,
+    player2_score: body.score2,
+    winner_id: body.winner_id,
+  };
+}
+
+function removeUploadedFile(file) {
+  try {
+    fs.unlinkSync(uploadedFilePath(file));
+  } catch {
+    // Arquivo já removido ou upload inválido: nada a limpar.
+  }
+}
+
 // Configure multer for file uploads
 const upload = multer({
-  dest: 'uploads/',
+  dest: UPLOAD_DIR,
   fileFilter: (req, file, cb) => {
     const allowedMimes = [
       'text/csv',
@@ -235,10 +296,9 @@ router.get('/scores', validateRequest(paginationQuerySchema), async (req, res) =
   }
 });
 
-router.post('/scores', validateRequest({ body: scoreUpdateSchema.body }), async (req, res) => {
-  const scoreData = req.body;
+router.post('/scores', validateRequest({ body: adminScoreCreateBody }), async (req, res) => {
   try {
-    const newScore = await scoreModel.createScore(scoreData);
+    const newScore = await scoreModel.addScore(toScoreModelFields(req.body));
     logger.info(
       {
         component: 'AdminScoresRoute',
@@ -274,9 +334,8 @@ router.put(
   }),
   async (req, res) => {
     const { scoreId } = req.params;
-    const scoreData = req.body;
     try {
-      const updatedScore = await scoreModel.updateScore(scoreId, scoreData);
+      const updatedScore = await scoreModel.updateScore(scoreId, toScoreModelFields(req.body));
       if (!updatedScore) {
         return res.status(404).json({ success: false, message: 'Pontuação não encontrada.' });
       }
@@ -295,7 +354,7 @@ router.put(
           component: 'AdminScoresRoute',
           err: error,
           scoreId,
-          body: scoreData,
+          body: req.body,
           requestId: req.id,
         },
         `Erro ao atualizar pontuação ${scoreId} (admin).`
@@ -560,12 +619,10 @@ router.post('/import/players', upload.single('file'), async (req, res) => {
     }
 
     const { tournamentId } = req.body;
-    const filePath = req.file.path;
+    const filePath = uploadedFilePath(req.file);
     const fileExtension = req.file.originalname.toLowerCase().split('.').pop();
 
     // Process file based on extension
-    const fs = require('fs');
-    const csv = require('csv-parser');
     let players = [];
 
     const processFile = () => {
@@ -640,7 +697,7 @@ router.post('/import/players', upload.single('file'), async (req, res) => {
     }
 
     // Clean up uploaded file
-    fs.unlinkSync(filePath);
+    removeUploadedFile(req.file);
 
     logger.info(
       {
@@ -671,10 +728,7 @@ router.post('/import/players', upload.single('file'), async (req, res) => {
     );
 
     // Clean up uploaded file on error
-    const fs = require('fs');
-    if (req.file && fs.existsSync(req.file.path)) {
-      fs.unlinkSync(req.file.path);
-    }
+    removeUploadedFile(req.file);
 
     res.status(500).json({ success: false, message: 'Erro ao importar jogadores.' });
   }
@@ -689,59 +743,39 @@ router.post('/import/tournaments', upload.single('file'), async (req, res) => {
       });
     }
 
-    const filePath = req.file.path;
+    // Expected CSV format: id, name, date, description, num_players_expected, bracket_type, status
+    const rows = await readCsvRows(uploadedFilePath(req.file));
+    const tournaments = rows.map((row) => ({
+      id: row.id?.trim(),
+      name: row.name?.trim(),
+      date: row.date?.trim(),
+      description: row.description?.trim() || null,
+      num_players_expected: parseInt(row.num_players_expected, 10) || null,
+      bracket_type: row.bracket_type?.trim() || 'single-elimination',
+      status: row.status?.trim() || 'Pendente',
+      entry_fee: parseFloat(row.entry_fee) || 0.0,
+      prize_pool: row.prize_pool?.trim() || '',
+      rules: row.rules?.trim() || '',
+    }));
 
-    // Process CSV file
-    const fs = require('fs');
-    const csv = require('csv-parser');
-    const tournaments = [];
+    const imported = await tournamentModel.importTournaments(tournaments);
 
-    fs.createReadStream(filePath)
-      .pipe(csv())
-      .on('data', (row) => {
-        // Expected CSV format: id, name, date, description, num_players_expected, bracket_type, status
-        tournaments.push({
-          id: row.id?.trim(),
-          name: row.name?.trim(),
-          date: row.date?.trim(),
-          description: row.description?.trim() || null,
-          num_players_expected: parseInt(row.num_players_expected) || null,
-          bracket_type: row.bracket_type?.trim() || 'single-elimination',
-          status: row.status?.trim() || 'Pendente',
-          entry_fee: parseFloat(row.entry_fee) || 0.0,
-          prize_pool: row.prize_pool?.trim() || '',
-          rules: row.rules?.trim() || '',
-        });
-      })
-      .on('end', async () => {
-        try {
-          const imported = await tournamentModel.importTournaments(tournaments);
+    logger.info(
+      {
+        component: 'AdminImportRoute',
+        imported,
+        total: tournaments.length,
+        requestId: req.id,
+      },
+      `Importação de torneios concluída (admin): ${imported}/${tournaments.length}.`
+    );
 
-          // Clean up uploaded file
-          fs.unlinkSync(filePath);
-
-          logger.info(
-            {
-              component: 'AdminImportRoute',
-              imported,
-              total: tournaments.length,
-              requestId: req.id,
-            },
-            `Importação de torneios concluída (admin): ${imported}/${tournaments.length}.`
-          );
-
-          res.json({
-            success: true,
-            imported,
-            total: tournaments.length,
-            message: `${imported} torneios importados com sucesso de ${tournaments.length} registros.`,
-          });
-        } catch (importError) {
-          // Clean up uploaded file on error
-          fs.unlinkSync(filePath);
-          throw importError;
-        }
-      });
+    res.json({
+      success: true,
+      imported,
+      total: tournaments.length,
+      message: `${imported} torneios importados com sucesso de ${tournaments.length} registros.`,
+    });
   } catch (error) {
     logger.error(
       {
@@ -752,14 +786,48 @@ router.post('/import/tournaments', upload.single('file'), async (req, res) => {
       'Erro ao importar torneios (admin).'
     );
     res.status(500).json({ success: false, message: 'Erro ao importar torneios.' });
+  } finally {
+    removeUploadedFile(req.file);
+  }
+});
+
+// == ADMIN MATCH SCHEDULING ==
+router.get('/matches/unscheduled', async (req, res) => {
+  try {
+    const tournamentId =
+      typeof req.query.tournamentId === 'string' ? req.query.tournamentId : undefined;
+    const matches = await matchModel.getUnscheduledMatches({
+      tournamentId,
+      limit: req.query.limit,
+    });
+    res.json({ success: true, matches });
+  } catch (error) {
+    logger.error(
+      { component: 'AdminMatchesRoute', err: error, requestId: req.id },
+      'Erro ao listar partidas não agendadas.'
+    );
+    res.status(500).json({ success: false, message: 'Erro ao listar partidas não agendadas.' });
   }
 });
 
 // == ADMIN USER MANAGEMENT ==
+router.get('/users', async (req, res) => {
+  try {
+    const users = await adminModel.getAllAdmins();
+    res.json({ success: true, users });
+  } catch (error) {
+    logger.error(
+      { component: 'AdminUsersRoute', err: error, requestId: req.id },
+      'Erro ao listar usuários admin.'
+    );
+    res.status(500).json({ success: false, message: 'Erro ao listar usuários.' });
+  }
+});
+
 router.post('/users', validateRequest({ body: adminUserCreateSchema.body }), async (req, res) => {
   const userData = req.body;
   try {
-    const newUser = await adminModel.createAdminUser(userData);
+    const newUser = await adminModel.createAdmin(userData);
     logger.info(
       {
         component: 'AdminUsersRoute',
@@ -802,11 +870,17 @@ router.post('/users', validateRequest({ body: adminUserCreateSchema.body }), asy
 // == STATISTICS ==
 router.get('/stats', async (req, res) => {
   try {
-    const [tournamentStats, playerStats, scoreStats] = await Promise.all([
-      tournamentModel.getTournamentStats(),
-      playerModel.getPlayerStats(),
-      scoreModel.getScoreStats(),
-    ]);
+    const [tournamentStats, activePlayers, allPlayers, activeScores, allScores] = await Promise.all(
+      [
+        tournamentModel.getTournamentStats(),
+        playerModel.countPlayers(false),
+        playerModel.countPlayers(true),
+        scoreModel.countScores(false),
+        scoreModel.countScores(true),
+      ]
+    );
+    const playerStats = { total: activePlayers, softDeleted: allPlayers - activePlayers };
+    const scoreStats = { total: activeScores, softDeleted: allScores - activeScores };
 
     const overallStats = {
       tournaments: tournamentStats,

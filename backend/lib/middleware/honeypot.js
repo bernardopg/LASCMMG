@@ -1,5 +1,6 @@
 const { formatErrorResponse } = require('../middleware/errorHandler');
 const path = require('path');
+const net = require('net');
 const { readJsonFile, writeJsonFile } = require('../utils/fileUtils');
 const { logger } = require('../logger/logger');
 const { getClient } = require('../db/redisClient'); // Import Redis client
@@ -165,6 +166,11 @@ function getBlockedIPsList(options = {}) {
 }
 
 async function manualBlockIP(ip, durationHours, reason = 'Bloqueio manual') {
+  // O IP vira chave de objeto e vai para o arquivo de bloqueios: só aceita IPs válidos.
+  if (typeof ip !== 'string' || net.isIP(ip) === 0) {
+    logger.warn({ component: 'Honeypot' }, 'Tentativa de bloquear um valor que não é um IP.');
+    return false;
+  }
   if (currentSettings.ipWhitelist.includes(ip)) {
     logger.info(
       { component: 'Honeypot', ip },
@@ -189,7 +195,7 @@ async function manualBlockIP(ip, durationHours, reason = 'Bloqueio manual') {
 }
 
 async function unblockIP(ip) {
-  if (blockedIPs[ip]) {
+  if (typeof ip === 'string' && net.isIP(ip) !== 0 && Object.hasOwn(blockedIPs, ip)) {
     delete blockedIPs[ip];
     await saveBlockedIPs();
     logger.info({ component: 'Honeypot', ip }, `IP ${ip} desbloqueado.`);
@@ -281,9 +287,10 @@ async function logSuspiciousActivity(ip, type, details) {
 }
 
 function honeypotMiddleware(req, res, next) {
-  const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+  // req.ip respeita 'trust proxy'; ler X-Forwarded-For direto permitiria forjar o IP.
+  const ip = req.ip || req.socket.remoteAddress;
 
-  if (blockedIPs[ip]) {
+  if (Object.hasOwn(blockedIPs, ip)) {
     const blockInfo = blockedIPs[ip];
     if (!blockInfo.expiresAt || blockInfo.expiresAt > Date.now()) {
       logger.warn(

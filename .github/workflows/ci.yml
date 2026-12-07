@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Token somente leitura por padrão; nenhum job precisa escrever no repositório.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint e testes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx eslint backend scripts --quiet
+      - run: npm test
+      - run: npm audit --audit-level=high
+
+  frontend:
+    name: Frontend (lint, testes e build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-react
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend-react/package-lock.json
+      - run: npm ci
+        env:
+          CYPRESS_INSTALL_BINARY: '0'
+      - run: npm run lint -- --quiet
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  e2e:
+    name: E2E (Cypress)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    env:
+      NODE_ENV: development
+      REDIS_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend-react/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: frontend-react
+      - name: Preparar diretórios e segredos descartáveis
+        run: |
+          echo "DATA_DIR=$RUNNER_TEMP/lascmmg/data" >> "$GITHUB_ENV"
+          echo "AUDIT_DIR=$RUNNER_TEMP/lascmmg/audit" >> "$GITHUB_ENV"
+          echo "BACKUP_DIR=$RUNNER_TEMP/lascmmg/backups" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "COOKIE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "CSRF_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Subir backend e frontend
+        run: |
+          node backend/server.js > "$RUNNER_TEMP/backend.log" 2>&1 &
+          npx --prefix frontend-react wait-on --timeout 60000 http://localhost:3000/ping
+          node scripts/initialize_admin.js --username admin@example.com --password 'Admin#12345'
+          npm run dev --prefix frontend-react > "$RUNNER_TEMP/vite.log" 2>&1 &
+          npx --prefix frontend-react wait-on --timeout 60000 http://localhost:5173
+      - name: Cypress
+        working-directory: frontend-react
+        run: xvfb-run -a npx cypress run --browser chrome
+      - name: Logs do backend
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/backend.log"

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import MessageContainer from './components/common/MessageContainer';
 import { LoadingFallback } from './components/ui/loading';
 import { useAuth } from './context';
 import { useResponsiveLayout } from './hooks';
@@ -28,6 +29,9 @@ function App() {
       >
         Pular para conteúdo principal
       </a>
+
+      {/* Avisos de sucesso/erro disparados por showSuccess/showError */}
+      <MessageContainer />
 
       {/* Main App Content */}
       <Suspense fallback={<LoadingFallback />}>

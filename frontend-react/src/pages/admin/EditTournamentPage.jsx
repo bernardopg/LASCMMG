@@ -37,7 +37,34 @@ const EditTournamentPage = () => {
     try {
       // updateTournamentAdmin in services/api.js now handles making multiple PATCH calls
       // for individual fields if necessary.
-      const responseData = await updateTournamentAdmin(tournamentId, formData);
+      // Envia só os campos que mudaram, com os nomes que a API espera.
+      const { numPlayersExpected, ...rest } = formData;
+      const submitted = { ...rest, num_players_expected: numPlayersExpected };
+      const original = {
+        name: tournament.name,
+        date: tournament.date ? new Date(tournament.date).toISOString().split('T')[0] : '',
+        description: tournament.description,
+        num_players_expected: tournament.num_players_expected,
+        bracket_type: tournament.bracket_type,
+        entry_fee: tournament.entry_fee,
+        prize_pool: tournament.prize_pool,
+        rules: tournament.rules,
+        status: tournament.status,
+      };
+      const changes = Object.fromEntries(
+        Object.entries(submitted).filter(
+          ([field, value]) =>
+            Object.hasOwn(original, field) && (value ?? '') !== (original[field] ?? '')
+        )
+      );
+
+      if (Object.keys(changes).length === 0) {
+        showSuccess('Nenhuma alteração para salvar.');
+        navigate('/admin/tournaments');
+        return;
+      }
+
+      const responseData = await updateTournamentAdmin(tournamentId, changes);
 
       // updateTournamentAdmin returns { success, tournament, errors }
       if (responseData.success) {

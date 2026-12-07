@@ -196,6 +196,7 @@ const CurrentTournament = ({ currentTournament }) => {
                 <span className="font-medium">
                   {currentTournament.date
                     ? new Date(currentTournament.date).toLocaleDateString('pt-BR', {
+                        timeZone: 'UTC',
                         day: 'numeric',
                         month: 'long',
                         year: 'numeric',
@@ -271,11 +272,11 @@ const CurrentTournament = ({ currentTournament }) => {
             </Link>
 
             <Link
-              to={`/tournaments/${currentTournament.id}/register`}
+              to={`/tournaments/${currentTournament.id}`}
               className="px-6 py-3 bg-gradient-to-r from-lime-500 to-lime-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 flex items-center space-x-3"
             >
               <FaUserPlus className="w-5 h-5" />
-              <span>Inscrever-se</span>
+              <span>Ver Torneio</span>
             </Link>
           </div>
         </div>

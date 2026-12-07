@@ -291,10 +291,10 @@ async function getScoresByTournamentId(tournamentId, options = {}) {
     is_deleted: 's.is_deleted',
   };
 
-  const effectiveOrderBy = columnMap[orderBy] || 's.completed_at'; // Default to 's.completed_at'
-  const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
-    ? order.toUpperCase()
-    : 'DESC';
+  const effectiveOrderBy = Object.hasOwn(columnMap, orderBy)
+    ? columnMap[orderBy]
+    : 's.completed_at'; // Default to 's.completed_at'
+  const effectiveOrder = String(order).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
   let baseSql = `
     SELECT s.*, m.match_number, m.round as match_round, p1.name as player1_name, p2.name as player2_name, w.name as winner_name
@@ -526,10 +526,8 @@ async function getAllScores(options = {}) {
     is_deleted: 's.is_deleted',
   };
 
-  const effectiveOrderBy = columnMap[sortBy] || 's.completed_at'; // Default to 's.completed_at'
-  const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
-    ? order.toUpperCase()
-    : 'DESC';
+  const effectiveOrderBy = Object.hasOwn(columnMap, sortBy) ? columnMap[sortBy] : 's.completed_at'; // Default to 's.completed_at'
+  const effectiveOrder = String(order).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
   let baseSql = `
     SELECT s.*,

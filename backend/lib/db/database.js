@@ -8,7 +8,10 @@ const { logger } = require('../logger/logger'); // Importar logger
 const DB_PATH = path.join(DB_CONFIG.dataDir, DB_CONFIG.dbFile);
 let db;
 
-try {
+/**
+ * Abre a conexão com o SQLite e aplica os pragmas padrão.
+ */
+function openConnection() {
   // Garantir que o diretório de dados exista
   const dataDir = DB_CONFIG.dataDir;
   if (!fs.existsSync(dataDir)) {
@@ -19,34 +22,45 @@ try {
   // Configurar verbose logging apenas em desenvolvimento se logQueries for true
   const verboseLogger =
     DB_CONFIG.logQueries && NODE_ENV === 'development'
-      ? (message) => logger.debug({ component: 'SQLITE_VERBOSE' }, message) // Usar logger.debug para verbose
+      ? (message) => logger.debug({ component: 'SQLITE_VERBOSE' }, message)
       : undefined;
 
-  db = new BetterSqlite3(DB_PATH, { verbose: verboseLogger });
+  const connection = new BetterSqlite3(DB_PATH, { verbose: verboseLogger });
   logger.info(
     { component: 'Database' },
     'Conectado ao banco de dados SQLite usando better-sqlite3.'
   );
 
-  // Habilitar modo WAL
   try {
-    db.pragma('journal_mode = WAL');
-    logger.info({ component: 'Database' }, 'Modo WAL do SQLite habilitado.');
-  } catch (walErr) {
+    connection.pragma('journal_mode = WAL');
+  } catch (pragmaErr) {
     logger.error(
-      { component: 'Database', err: walErr },
+      { component: 'Database', err: pragmaErr },
       'Falha ao habilitar modo WAL para SQLite.'
     );
   }
 
-  // A inicialização do esquema (criação de tabelas, migrações)
-  // é agora gerenciada por 'lib/db/db-init.js' e chamada explicitamente
-  // no servidor (applyDatabaseMigrations) ou scripts de setup.
-  // initializeDatabase(); // Removido daqui
+  return connection;
+}
+
+try {
+  // A inicialização do esquema (criação de tabelas, migrações) é gerenciada
+  // por 'lib/db/db-init.js' e chamada explicitamente no servidor ou scripts.
+  db = openConnection();
 } catch (err) {
   // eslint-disable-next-line no-console
   console.error('Error opening database with better-sqlite3:', err.message);
   throw err;
+}
+
+/**
+ * Fecha e reabre a conexão. Usado depois que o arquivo do banco é substituído
+ * (restauração de backup), já que a conexão antiga aponta para o arquivo anterior.
+ */
+function reopenConnection() {
+  closeSyncConnection();
+  db = openConnection();
+  return db;
 }
 
 // Função para verificar a saúde do banco de dados
@@ -397,7 +411,13 @@ function transactionSync(actions) {
 
 // Exporta a instância do banco de dados e todas as funções de acesso
 module.exports = {
-  db, // Exporta a instância para uso direto (com cautela)
+  // Instância atual para uso direto (com cautela). É um getter porque a
+  // conexão pode ser reaberta por reopenConnection().
+  get db() {
+    return db;
+  },
+  DB_PATH,
+  reopenConnection,
   checkDbConnection, // Função de saúde
 
   // Funções "assíncronas" (wrappers de Promise)

@@ -262,7 +262,9 @@ const StatsPage = () => {
       }
 
       try {
-        const stats = await getTournamentStats(currentTournament.id);
+        // A API responde { success, stats }.
+        const response = await getTournamentStats(currentTournament.id);
+        const stats = response?.stats || response;
         setTournamentStats(stats);
 
         if (stats?.playerPerformance) {
@@ -296,8 +298,8 @@ const StatsPage = () => {
 
     setLoadingPlayerStats(true);
     try {
-      const stats = await getPlayerStats(currentTournament.id, selectedPlayerName);
-      setPlayerStats(stats);
+      const response = await getPlayerStats(currentTournament.id, selectedPlayerName);
+      setPlayerStats(response?.stats || response);
     } catch (error) {
       console.error(`Erro ao carregar estatísticas do jogador ${selectedPlayerName}:`, error);
       showError(`Erro ao carregar estatísticas do jogador: ${error.message}`);
@@ -549,9 +551,12 @@ const StatsPage = () => {
                         <div className="flex justify-between p-3 bg-slate-100/50 rounded-xl">
                           <span className="font-medium text-slate-600">Data de Início</span>
                           <span className="font-bold text-green-600">
-                            {new Date(tournamentStats.tournamentInfo.startDate).toLocaleDateString(
-                              'pt-BR'
-                            )}
+                            {tournamentStats.tournamentInfo.date
+                              ? new Date(tournamentStats.tournamentInfo.date).toLocaleDateString(
+                                  'pt-BR',
+                                  { timeZone: 'UTC' }
+                                )
+                              : 'A definir'}
                           </span>
                         </div>
                       </div>

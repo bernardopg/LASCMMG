@@ -1,11 +1,12 @@
 const fs = require('fs').promises;
 const path = require('path');
+const { resolveInside } = require('../utils/pathUtils');
 const { createReadStream, createWriteStream } = require('fs');
 const { pipeline } = require('stream/promises');
 const { createGzip, createGunzip } = require('zlib');
-const { queryAsync, runAsync } = require('../db/database');
+const BetterSqlite3 = require('better-sqlite3');
+const { queryAsync, DB_PATH, closeSyncConnection, reopenConnection } = require('../db/database');
 const { logger } = require('../logger/logger');
-const config = require('../config/config');
 
 /**
  * Sistema de Backup e Restore do Banco de Dados
@@ -13,8 +14,8 @@ const config = require('../config/config');
  */
 class BackupManager {
   constructor() {
-    this.backupDir = path.resolve(process.cwd(), 'backups');
-    this.dbPath = config.DATABASE_PATH;
+    this.backupDir = path.resolve(process.env.BACKUP_DIR || path.join(process.cwd(), 'backups'));
+    this.dbPath = DB_PATH;
     this.maxBackups = 30; // Manter 30 dias de backup
     this.compressionEnabled = true;
     this.initialized = false;
@@ -88,6 +89,8 @@ class BackupManager {
     const backupPath = path.join(this.backupDir, backupFileName);
 
     try {
+      await fs.mkdir(this.backupDir, { recursive: true });
+
       logger.info(
         {
           component: 'BackupManager',
@@ -177,7 +180,7 @@ class BackupManager {
    */
   async checkpointDatabase() {
     try {
-      await runAsync('PRAGMA wal_checkpoint(TRUNCATE)');
+      await queryAsync('PRAGMA wal_checkpoint(TRUNCATE)');
       logger.debug(
         {
           component: 'BackupManager',
@@ -301,11 +304,28 @@ class BackupManager {
   }
 
   /**
+   * Valida o nome de um arquivo de backup e devolve o caminho absoluto dentro
+   * do diretório de backups. Rejeita nomes fora do padrão gerado por createBackup
+   * e qualquer tentativa de sair do diretório.
+   */
+  resolveBackupPath(backupFileName) {
+    if (
+      typeof backupFileName !== 'string' ||
+      !/^lascmmg_backup_[A-Za-z0-9_-]+\.db(\.gz)?$/.test(backupFileName)
+    ) {
+      const error = new Error('Nome de arquivo de backup inválido');
+      error.code = 'EINVALIDBACKUPNAME';
+      throw error;
+    }
+    return resolveInside(this.backupDir, backupFileName);
+  }
+
+  /**
    * Restaurar banco de dados a partir de backup
    */
   async restoreFromBackup(backupFileName, options = {}) {
     const { force = false, verify = true } = options;
-    const backupPath = path.join(this.backupDir, backupFileName);
+    const backupPath = this.resolveBackupPath(backupFileName);
     const restoreStartTime = Date.now();
 
     try {
@@ -352,10 +372,20 @@ class BackupManager {
           }
         }
 
-        // Substituir banco atual pelo restaurado
+        // Substituir banco atual pelo restaurado. A conexão é fechada antes da
+        // troca e reaberta depois; caso contrário o processo continuaria lendo
+        // o arquivo antigo até ser reiniciado.
         const originalBackupPath = this.dbPath + '.original.bak';
-        await fs.rename(this.dbPath, originalBackupPath);
-        await fs.rename(tempRestorePath, this.dbPath);
+        closeSyncConnection();
+        try {
+          await fs.rename(this.dbPath, originalBackupPath);
+          await fs.rename(tempRestorePath, this.dbPath);
+          // Arquivos WAL/SHM pertencem ao banco anterior.
+          await fs.rm(this.dbPath + '-wal', { force: true });
+          await fs.rm(this.dbPath + '-shm', { force: true });
+        } finally {
+          reopenConnection();
+        }
 
         const duration = Date.now() - restoreStartTime;
 
@@ -424,10 +454,19 @@ class BackupManager {
         };
       }
 
-      return {
-        isValid: true,
-        size: stats.size,
-      };
+      // Abre o arquivo restaurado em uma conexão separada, somente leitura.
+      const restored = new BetterSqlite3(dbPath, { readonly: true, fileMustExist: true });
+      try {
+        const result = restored.pragma('integrity_check');
+        const isValid = result.length === 1 && result[0].integrity_check === 'ok';
+        return {
+          isValid,
+          size: stats.size,
+          error: isValid ? null : 'Falha na verificação de integridade do backup',
+        };
+      } finally {
+        restored.close();
+      }
     } catch (err) {
       return {
         isValid: false,

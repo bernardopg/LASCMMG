@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { BracketSection } from '../components/features/bracket';
 import LoadingSpinner from '../components/ui/loading/LoadingSpinner';
 import { useMessage } from '../context/MessageContext';
 import { useTournament } from '../context/TournamentContext';
-import { getTournamentDetails } from '../services/api';
+import { getTournamentDetails, getTournamentState } from '../services/api';
 
 const BracketPage = () => {
   const { currentTournament } = useTournament();
+  // O torneio da URL (/brackets/:tournamentId ou ?tournament=) tem prioridade
+  // sobre o torneio selecionado no cabeçalho.
+  const { tournamentId: routeTournamentId } = useParams();
+  const [searchParams] = useSearchParams();
+  const tournamentId =
+    routeTournamentId || searchParams.get('tournament') || currentTournament?.id || null;
   const { showError } = useMessage();
   const [tournamentState, setTournamentState] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -17,7 +24,7 @@ const BracketPage = () => {
   }, []);
 
   const fetchBracketData = useCallback(async () => {
-    if (!currentTournament?.id || currentTournament.id === 'undefined') {
+    if (!tournamentId || tournamentId === 'undefined') {
       setTournamentState(null);
       setLoading(false);
       return;
@@ -25,8 +32,16 @@ const BracketPage = () => {
 
     setLoading(true);
     try {
-      const data = await getTournamentDetails(currentTournament.id);
-      setTournamentState(data);
+      // Os detalhes do torneio não trazem o chaveamento; as partidas vêm do
+      // endpoint de estado e são juntadas aqui.
+      const [details, state] = await Promise.all([
+        getTournamentDetails(tournamentId),
+        getTournamentState(tournamentId),
+      ]);
+      setTournamentState({
+        ...details,
+        tournament: { ...details?.tournament, matches: state?.matches || {} },
+      });
     } catch (error) {
       console.error('Erro ao carregar dados do chaveamento:', error);
       showError(
@@ -36,7 +51,7 @@ const BracketPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentTournament?.id, showError]);
+  }, [tournamentId, showError]);
 
   useEffect(() => {
     fetchBracketData();
@@ -58,11 +73,12 @@ const BracketPage = () => {
   }, [tournamentState?.tournament?.matches]);
 
   const bracketType = tournamentState?.tournament?.bracket_type || 'single-elimination';
+  const bracketTitle = tournamentState?.tournament?.name || currentTournament?.name;
 
   return (
     <div className="container mx-auto px-4 py-8">
       <h2 className="text-3xl font-bold text-white mb-6">
-        Chaveamento do Torneio {currentTournament ? `(${currentTournament.name})` : ''}
+        Chaveamento do Torneio {bracketTitle ? `(${bracketTitle})` : ''}
       </h2>
 
       <div className="bg-slate-800 rounded-xl p-6 border border-slate-700 min-h-[400px]">
@@ -77,7 +93,7 @@ const BracketPage = () => {
             <p className="text-slate-400 text-lg">
               Nenhum chaveamento disponível para este torneio ou o torneio ainda não foi iniciado.
             </p>
-            {!currentTournament && (
+            {!tournamentId && (
               <p className="text-slate-500 text-sm mt-2">
                 Selecione um torneio para visualizar seu chaveamento.
               </p>

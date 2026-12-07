@@ -10,20 +10,21 @@
  * @license MIT
  */
 
+// backend/.env tem prioridade; o .env da raiz do projeto preenche o que faltar.
 require('dotenv').config({ path: require('path').resolve(__dirname, '.env') });
+require('dotenv').config({ path: require('path').resolve(__dirname, '..', '.env') });
 const express = require('express');
 const path = require('path');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-const xss = require('xss-clean');
 const { randomUUID } = require('crypto');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./lib/config/swagger');
 const csrfMiddleware = require('./lib/middleware/csrfMiddleware');
 const honeypot = require('./lib/middleware/honeypot');
-const fs = require('fs').promises;
+const fs = require('fs');
 const { createServer } = require('http');
 const { Server } = require('socket.io');
 const {
@@ -47,7 +48,7 @@ const io = new Server(httpServer, {
     origin:
       NODE_ENV === 'production' ? CORS_ORIGIN : ['http://localhost:5173', 'http://localhost:5174'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowHeaders: [
+    allowedHeaders: [
       'Content-Type',
       'Authorization',
       'X-CSRF-Token',
@@ -63,13 +64,20 @@ const io = new Server(httpServer, {
 const notificationService = require('./lib/services/notificationService');
 notificationService.init(io);
 
+// Atrás de proxy reverso em produção: necessário para req.ip e req.secure corretos.
+if (NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 app.use((req, res, next) => {
-  let requestId = req.headers['x-request-id'];
-  if (!requestId) {
-    requestId = randomUUID();
-    res.setHeader('X-Request-Id', requestId);
-  }
+  // Só aceita IDs de requisição do cliente em formato seguro, pois o valor vai para os logs.
+  const clientRequestId = req.headers['x-request-id'];
+  const requestId =
+    typeof clientRequestId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(clientRequestId)
+      ? clientRequestId
+      : randomUUID();
   req.id = requestId;
+  res.setHeader('X-Request-Id', requestId);
   next();
 });
 
@@ -81,35 +89,35 @@ if (NODE_ENV !== 'production') {
   logger.info('Servidor rodando em modo de produção');
 
   app.use((req, res, next) => {
-    if (!req.secure && req.get('x-forwarded-proto') !== 'https') {
-      return res.redirect('https://' + req.get('host') + req.url);
+    if (!req.secure) {
+      return res.redirect(308, 'https://' + req.hostname + req.originalUrl);
     }
     next();
   });
 }
 
+// Em desenvolvimento o Vite injeta scripts inline e usa WebSocket para HMR.
+const isProduction = NODE_ENV === 'production';
 app.use(
   helmet({
-    contentSecurityPolicy:
-      NODE_ENV === 'production'
-        ? {
-            directives: {
-              defaultSrc: ["'self'"],
-              scriptSrc: ["'self'", (req) => `'nonce-${req.id}'`],
-              styleSrc: ["'self'", (req) => `'nonce-${req.id}'`],
-              imgSrc: ["'self'", 'data:'],
-              connectSrc: ["'self'"],
-              fontSrc: ["'self'"],
-              objectSrc: ["'none'"],
-              frameAncestors: ["'none'"],
-              baseUri: ["'self'"],
-              formAction: ["'self'"],
-              upgradeInsecureRequests: NODE_ENV === 'production' ? [] : null,
-            },
-          }
-        : false,
-    crossOriginEmbedderPolicy: NODE_ENV === 'production',
-    crossOriginOpenerPolicy: NODE_ENV === 'production',
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: isProduction ? ["'self'"] : ["'self'", "'unsafe-inline'"],
+        // Atributos style inline são usados por bibliotecas de animação e gráficos.
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        connectSrc: isProduction ? ["'self'"] : ["'self'", 'ws:', 'http://localhost:*'],
+        fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+        workerSrc: ["'self'"],
+        manifestSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        upgradeInsecureRequests: isProduction ? [] : null,
+      },
+    },
     crossOriginResourcePolicy: { policy: 'same-site' },
     originAgentCluster: true,
   })
@@ -133,6 +141,13 @@ app.use(
   })
 );
 
+app.use(cookieParser(COOKIE_SECRET));
+
+// Os parsers de corpo vêm antes dos middlewares que leem req.body
+// (limiter de login, honeypot e validações).
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
 const apiLimiter = rateLimit({
   windowMs: RATE_LIMIT.windowMs,
   max: RATE_LIMIT.max,
@@ -143,10 +158,12 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+const LOGIN_PATHS = ['/api/login', '/api/auth/login', '/api/users/login'];
+
 app.use((req, res, next) => {
   if (
-    req.path.startsWith('/api/login') ||
-    req.path.startsWith('/api/auth/login') ||
+    LOGIN_PATHS.some((loginPath) => req.path.startsWith(loginPath)) ||
     req.path.startsWith('/api/csrf-token') // Exclude CSRF token route from general API limiter
   ) {
     return next();
@@ -165,67 +182,16 @@ const loginLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
-    return req.body && req.body.username ? `${req.ip}-${req.body.username}`.toLowerCase() : req.ip;
+    const username = req.body && typeof req.body.username === 'string' ? req.body.username : '';
+    return username ? `${req.ip}-${username}`.toLowerCase() : req.ip;
   },
   skip: (req) => req.method === 'OPTIONS',
 });
-app.use('/api/login', loginLimiter);
-app.use('/api/auth/login', loginLimiter);
-
-app.use(xss());
-
-if (!COOKIE_SECRET) {
-  if (NODE_ENV === 'production') {
-    logger.fatal(
-      'CRÍTICO: COOKIE_SECRET não está definido em produção. Isso é um risco de segurança severo.'
-    );
-  } else {
-    logger.warn(
-      'AVISO: COOKIE_SECRET não configurado! Uma chave aleatória temporária foi gerada para desenvolvimento.'
-    );
-  }
-}
-
-app.use(cookieParser(COOKIE_SECRET)); // Usar o COOKIE_SECRET importado
-
-if (NODE_ENV === 'production') {
-  app.set('trust proxy', 1);
-  app.use((req, res, next) => {
-    res.cookie('secureOnly', 'value', {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
-      maxAge: 3600000,
-    });
-    next();
-  });
-}
+app.use(LOGIN_PATHS, loginLimiter);
 
 app.use(csrfMiddleware.csrfProtection);
 
 app.use(honeypot.middleware);
-
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-
-app.use((req, res, next) => {
-  if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
-    const contentType = req.headers['content-type'] || '';
-    if (
-      req.body &&
-      Object.keys(req.body).length > 0 &&
-      !contentType.includes('application/json') &&
-      !contentType.includes('application/x-www-form-urlencoded')
-    ) {
-      return res.status(415).json({
-        success: false,
-        message:
-          'Content-Type não suportado. Use application/json ou application/x-www-form-urlencoded',
-      });
-    }
-  }
-  next();
-});
 
 const oneDay = 86400000;
 
@@ -252,42 +218,31 @@ const setContentTypeHeaders = (res, filePath) => {
   }
 };
 
-// Static file serving with appropriate caching and security headers
-app.use(
-  '/css',
-  express.static(path.join(__dirname, '../frontend-react/css'), {
-    // Changed path
-    maxAge: oneDay,
-    setHeaders: setContentTypeHeaders,
-  })
-);
+// Build de produção do frontend (gerado por `npm run build --prefix frontend-react`).
+const FRONTEND_DIST = path.join(__dirname, '../frontend-react/dist');
+const FRONTEND_INDEX = path.join(FRONTEND_DIST, 'index.html');
+const hasFrontendBuild = fs.existsSync(FRONTEND_INDEX);
 
-app.use(
-  '/js',
-  express.static(path.join(__dirname, '../frontend-react/js'), {
-    // Changed path
-    maxAge: oneDay,
-    setHeaders: setContentTypeHeaders,
-  })
-);
-
-app.use(
-  '/favicon.ico',
-  express.static(path.join(__dirname, '../frontend-react/public/assets/favicon.ico'), {
-    // Changed path to public/assets
-    maxAge: oneDay * 7,
-    setHeaders: setContentTypeHeaders,
-  })
-);
-
-app.use(
-  '/assets',
-  express.static(path.join(__dirname, '../frontend-react/public/assets'), {
-    // Changed path to public/assets
-    maxAge: oneDay,
-    setHeaders: setContentTypeHeaders,
-  })
-);
+if (hasFrontendBuild) {
+  app.use(
+    express.static(FRONTEND_DIST, {
+      index: false,
+      maxAge: oneDay,
+      setHeaders: (res, filePath) => {
+        setContentTypeHeaders(res, filePath);
+        // O service worker e o HTML não podem ficar presos em cache.
+        if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
+} else {
+  logger.warn(
+    { component: 'Server', path: FRONTEND_DIST },
+    'Build do frontend não encontrado. Rode `npm run build --prefix frontend-react` ou use o servidor do Vite (npm run dev).'
+  );
+}
 
 const authRoutes = require('./routes/auth');
 const tournamentRoutes = require('./routes/tournaments.js');
@@ -409,58 +364,30 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-app.use(globalErrorHandler);
-
-app.use('/api/*', (req, res) => {
+app.use('/api', (req, res) => {
   res.status(404).json({ success: false, message: 'Endpoint API não encontrado.' });
 });
 
-app.get('/admin.html', csrfMiddleware.csrfProvider, async (req, res, next) => {
-  try {
-    const filePath = path.join(__dirname, '../frontend-react/public/admin.html'); // Changed path, assuming it's in public
-    const htmlContent = await fs.readFile(filePath, 'utf-8');
-    const injectedHtml = honeypot.injectFields(htmlContent);
-    res.send(injectedHtml);
-  } catch (error) {
-    logger.error('Erro ao servir admin.html com honeypot:', error);
-    next(error);
-  }
-});
-
-app.get('/admin-security.html', csrfMiddleware.csrfProvider, async (req, res, next) => {
-  try {
-    const filePath = path.join(__dirname, '../frontend-react/public/admin-security.html'); // Changed path, assuming it's in public
-    const htmlContent = await fs.readFile(filePath, 'utf-8');
-    const injectedHtml = honeypot.injectFields(htmlContent);
-    res.send(injectedHtml);
-  } catch (error) {
-    logger.error('Erro ao servir admin-security.html com honeypot:', error);
-    next(error);
-  }
-});
-app.get(['/', '/index.html'], csrfMiddleware.csrfProvider, async (req, res, next) => {
-  try {
-    const filePath = path.join(__dirname, '../frontend-react/index.html'); // Changed path (Vite's index.html is usually at root of its project)
-    const htmlContent = await fs.readFile(filePath, 'utf-8');
-    const injectedHtml = honeypot.injectFields(htmlContent);
-    res.send(injectedHtml);
-  } catch (error) {
-    logger.error('Erro ao servir index.html com honeypot:', error);
-    next(error);
-  }
-});
-
+// Fallback da SPA: qualquer rota de navegação recebe o index.html do build.
 app.get('*', (req, res, next) => {
-  if (req.path.startsWith('/api/')) {
-    return res.status(404).json({ success: false, message: 'API endpoint não encontrado' });
-  }
-
   if (path.extname(req.path).length > 0 && !req.path.endsWith('.html')) {
     return next();
   }
 
-  res.sendFile(path.join(__dirname, '../frontend-react/index.html')); // Changed path
+  if (!hasFrontendBuild) {
+    return res.status(404).json({
+      success: false,
+      message:
+        'Frontend não disponível neste servidor. Em desenvolvimento, use o servidor do Vite.',
+    });
+  }
+
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(FRONTEND_INDEX);
 });
+
+// O handler de erros precisa ser o último middleware registrado.
+app.use(globalErrorHandler);
 
 /**
  * Starts the server with proper initialization of dependencies
@@ -516,23 +443,24 @@ async function startServer() {
   }
 }
 
-const serverInstance = startServer(); // Capture the server instance
-
-// Global error handling for uncaught exceptions and unhandled promise rejections
-process.on('uncaughtException', (error) => {
-  logger.fatal({ err: error }, 'Erro não capturado (uncaughtException):');
-  if (NODE_ENV !== 'production') {
+// Erros fora do ciclo de requisição deixam o processo em estado indefinido:
+// registra e encerra para que o gerenciador de processos reinicie a aplicação.
+function registerProcessHandlers() {
+  process.on('uncaughtException', (error) => {
+    logger.fatal({ err: error }, 'Erro não capturado (uncaughtException):');
     process.exit(1);
-  }
-});
+  });
 
-process.on('unhandledRejection', (reason, promise) => {
-  logger.error(
-    { err_reason: reason, promise_rejection_at: promise },
-    'Rejeição de Promise não tratada (unhandledRejection):'
-  );
-});
+  process.on('unhandledRejection', (reason) => {
+    logger.error({ err: reason }, 'Rejeição de Promise não tratada (unhandledRejection):');
+  });
+}
 
-// Export for testing and programmatic usage
+// Só inicia o servidor quando executado diretamente (node backend/server.js).
+// Em testes, o app é importado sem abrir porta nem conectar em serviços externos.
+if (require.main === module) {
+  registerProcessHandlers();
+  startServer();
+}
 
-module.exports = { app, serverInstance }; // Export app and server for testing
+module.exports = { app, httpServer, startServer };

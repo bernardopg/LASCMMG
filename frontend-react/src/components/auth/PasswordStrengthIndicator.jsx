@@ -15,7 +15,7 @@ const PasswordStrengthIndicator = ({ password, showDetails = true }) => {
       { test: /[A-Z]/.test(password), message: 'Letra maiúscula', points: 1 },
       { test: /[0-9]/.test(password), message: 'Número', points: 1 },
       {
-        test: /[!@#$%^&*()_+-=[\]{};':"\\|,.<>/?]/.test(password),
+        test: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password),
         message: 'Caractere especial',
         points: 1,
       },

@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { useAuth } from '../../../context/AuthContext';
 
 /**
  * Main Sidebar Navigation Component
@@ -22,6 +23,9 @@ const Sidebar = ({
   className = '',
 }) => {
   const location = useLocation(); // Navigation items with icons
+  const { currentUser } = useAuth();
+  const userLabel = currentUser?.name || currentUser?.username || 'Visitante';
+  const userRole = currentUser?.role === 'admin' ? 'Administrador' : currentUser ? 'Usuário' : '';
   const navItems = [
     {
       label: 'Início',
@@ -166,12 +170,12 @@ const Sidebar = ({
         `}
         >
           <div className="w-8 h-8 rounded-full bg-green-800 flex items-center justify-center text-sm font-semibold text-white">
-            U
+            {userLabel.charAt(0).toUpperCase()}
           </div>
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-300 truncate">Usuário</p>
-              <p className="text-xs text-gray-500 truncate">usuario@lascmmg.org</p>
+              <p className="text-sm font-medium text-gray-300 truncate">{userLabel}</p>
+              <p className="text-xs text-gray-500 truncate">{userRole}</p>
             </div>
           )}
         </div>

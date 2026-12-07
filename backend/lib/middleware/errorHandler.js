@@ -58,7 +58,16 @@ function globalErrorHandler(err, req, res, _next) {
     message = 'Recurso não encontrado: ' + (err.message || 'O recurso solicitado não existe');
   }
 
-  res.status(status).json(formatErrorResponse(message, status, err));
+  // Em produção, erros internos não expõem detalhes de implementação ao cliente.
+  if (status >= 500 && NODE_ENV === 'production') {
+    message = 'Erro interno do servidor';
+  }
+
+  if (res.headersSent) {
+    return _next(err);
+  }
+
+  res.status(status).json(formatErrorResponse(message, status, err.message));
 }
 
 class AppError extends Error {

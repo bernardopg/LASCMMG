@@ -8,7 +8,7 @@ import { blockIpManually, getBlockedIps, unblockIp } from '../../../services/api
 const SecurityBlockedIPs = () => {
   const [blockedIps, setBlockedIps] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error] = useState('');
   const { showError, showSuccess } = useMessage(); // Corrigido
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -20,7 +20,15 @@ const SecurityBlockedIPs = () => {
       setLoading(true);
       try {
         const data = await getBlockedIps({ page, limit });
-        setBlockedIps(data.blocked_ips || data.items || []); // Adapt to actual API response key
+        // A API devolve { ip, expiresAt, reason }; a tabela usa ip_address/blocked_until.
+        const items = data.blockedIps || data.blocked_ips || data.items || [];
+        setBlockedIps(
+          items.map((item) => ({
+            ...item,
+            ip_address: item.ip_address || item.ip,
+            blocked_until: item.blocked_until || item.expiresAt,
+          }))
+        );
         setTotalPages(data.totalPages || 1);
         setCurrentPage(data.currentPage || 1);
       } catch (err) {
@@ -73,7 +81,12 @@ const SecurityBlockedIPs = () => {
 
   const handleManualBlock = async (values, { setSubmitting, resetForm }) => {
     try {
-      await blockIpManually(values);
+      // Nomes de campo esperados pela API.
+      await blockIpManually({
+        ipAddress: values.ip_address,
+        durationHours: Number(values.duration_hours),
+        reason: values.reason,
+      });
       showSuccess(`IP ${values.ip_address} bloqueado manualmente.`); // Corrigido
       fetchBlockedIps(currentPage); // Refresh list
       resetForm();

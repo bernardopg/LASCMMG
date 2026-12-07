@@ -62,6 +62,25 @@ function runMigrations() {
     addColumnIfNotExistsSync(db, 'players', 'gender', 'TEXT');
     addColumnIfNotExistsSync(db, 'players', 'skill_level', 'TEXT');
 
+    // A tabela players não tinha carimbos de data, mas o model ordena por
+    // created_at e grava updated_at. ALTER TABLE não aceita DEFAULT
+    // CURRENT_TIMESTAMP no SQLite, então as colunas entram sem default, as
+    // linhas antigas são preenchidas e um gatilho carimba as novas.
+    addColumnIfNotExistsSync(db, 'players', 'created_at', 'TEXT');
+    addColumnIfNotExistsSync(db, 'players', 'updated_at', 'TEXT');
+    db.exec(`
+      UPDATE players SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL;
+      UPDATE players SET updated_at = created_at WHERE updated_at IS NULL;
+      CREATE TRIGGER IF NOT EXISTS players_set_timestamps
+      AFTER INSERT ON players
+      WHEN NEW.created_at IS NULL
+      BEGIN
+        UPDATE players
+        SET created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE id = NEW.id;
+      END;
+    `);
+
     // Add email column without UNIQUE constraint first
     const emailColumnAdded = addColumnIfNotExistsSync(db, 'players', 'email', 'TEXT');
     if (emailColumnAdded) {

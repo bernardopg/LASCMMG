@@ -23,20 +23,31 @@ function calculateTournamentsByMonth(tournaments) {
 }
 
 function calculateTopPlayersDb(players, scores) {
-  const playerWinsMap = {};
+  // Map evita que nomes de jogadores colidam com propriedades de objeto.
+  const tally = new Map();
+  const entry = (name) => {
+    if (!tally.has(name)) tally.set(name, { name, wins: 0, totalMatches: 0 });
+    return tally.get(name);
+  };
+
   scores.forEach((score) => {
+    [score.player1_name, score.player2_name].forEach((name) => {
+      if (name) entry(name).totalMatches += 1;
+    });
     if (score.winner_id) {
-      // Tenta encontrar o nome do vencedor usando winner_name do score ou buscando no array de players
+      // Usa winner_name do score ou procura o vencedor na lista de jogadores.
       const winnerName = score.winner_name || players.find((p) => p.id === score.winner_id)?.name;
-      if (winnerName) {
-        playerWinsMap[winnerName] = (playerWinsMap[winnerName] || 0) + 1;
-      }
+      if (winnerName) entry(winnerName).wins += 1;
     }
   });
 
-  return Object.entries(playerWinsMap)
-    .map(([name, wins]) => ({ name, wins }))
-    .sort((a, b) => b.wins - a.wins)
+  return [...tally.values()]
+    .filter((player) => player.wins > 0)
+    .map((player) => ({
+      ...player,
+      winRate: player.totalMatches > 0 ? Math.round((player.wins / player.totalMatches) * 100) : 0,
+    }))
+    .sort((a, b) => b.wins - a.wins || b.winRate - a.winRate)
     .slice(0, 5); // Limita aos top 5
 }
 

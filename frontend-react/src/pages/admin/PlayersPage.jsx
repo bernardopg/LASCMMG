@@ -29,7 +29,6 @@ import {
   FaUsers,
 } from 'react-icons/fa';
 import * as Yup from 'yup';
-import { useAuth } from '../../context/AuthContext';
 import { useMessage } from '../../context/MessageContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import {
@@ -786,7 +785,6 @@ const PlayersPage = () => {
 
   // Hooks
   const { showMessage } = useMessage();
-  const { user } = useAuth();
 
   // Debounced search
   const debouncedSearchTerm = useDebounce(searchTerm, 300);

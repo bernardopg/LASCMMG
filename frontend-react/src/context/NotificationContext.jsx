@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 import { useMessage } from './MessageContext';
@@ -88,20 +88,26 @@ export const NotificationProvider = ({ children }) => {
   };
 
   // Assinar em um torneio específico
-  const subscribeTournament = (tournamentId) => {
-    if (socket && tournamentId) {
-      socket.emit('subscribe', tournamentId);
-      console.log(`Inscrito no torneio: ${tournamentId}`);
-    }
-  };
+  // useCallback mantém a referência estável: o TournamentContext usa estas
+  // funções como dependência de efeito e, sem isso, reinscrevia a cada render.
+  const subscribeTournament = useCallback(
+    (tournamentId) => {
+      if (socket && tournamentId) {
+        socket.emit('subscribe', tournamentId);
+      }
+    },
+    [socket]
+  );
 
   // Cancelar inscrição em um torneio específico
-  const unsubscribeTournament = (tournamentId) => {
-    if (socket && tournamentId) {
-      socket.emit('unsubscribe', tournamentId);
-      console.log(`Inscrição cancelada no torneio: ${tournamentId}`);
-    }
-  };
+  const unsubscribeTournament = useCallback(
+    (tournamentId) => {
+      if (socket && tournamentId) {
+        socket.emit('unsubscribe', tournamentId);
+      }
+    },
+    [socket]
+  );
 
   // Marcar todas as notificações como lidas
   const markAllAsRead = () => {

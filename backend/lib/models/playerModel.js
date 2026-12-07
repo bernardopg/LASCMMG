@@ -33,10 +33,8 @@ async function getPlayersByTournamentId(tournamentId, options = {}) {
     skill_level: 'skill_level',
   };
 
-  const effectiveOrderBy = columnMap[orderBy] || 'name';
-  const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
-    ? order.toUpperCase()
-    : 'ASC';
+  const effectiveOrderBy = Object.hasOwn(columnMap, orderBy) ? columnMap[orderBy] : 'name';
+  const effectiveOrder = String(order).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
 
   let baseSql = `SELECT * FROM players WHERE tournament_id = ?`;
   let baseCountSql = `SELECT COUNT(*) as total FROM players WHERE tournament_id = ?`;
@@ -685,10 +683,8 @@ async function getAllPlayers(options = {}) {
     is_deleted: 'is_deleted',
   };
 
-  const effectiveOrderBy = columnMap[sortBy] || 'name';
-  const effectiveOrder = ['ASC', 'DESC'].includes(order.toUpperCase())
-    ? order.toUpperCase()
-    : 'ASC';
+  const effectiveOrderBy = Object.hasOwn(columnMap, sortBy) ? columnMap[sortBy] : 'name';
+  const effectiveOrder = String(order).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
 
   let sql = `SELECT * FROM players`;
   let countSql = `SELECT COUNT(*) as total FROM players`;

@@ -94,6 +94,7 @@ const AdminTournamentDetailPage = () => {
             <p className={detailValueClasses}>
               {tournament.date
                 ? new Date(tournament.date).toLocaleDateString('pt-BR', {
+                    timeZone: 'UTC',
                     year: 'numeric',
                     month: 'long',
                     day: 'numeric',

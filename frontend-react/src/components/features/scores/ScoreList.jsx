@@ -14,41 +14,34 @@ const ScoreList = () => {
   const [scores, setScores] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchScoresAndPlayers = useCallback(
-    async () => {
-      if (!currentTournament?.id || currentTournament.id === 'undefined') {
-        setScores([]);
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-
-      const result = await withErrorHandling(
-        async () => {
-          const [fetchedScores] = await Promise.all([getScores(currentTournament.id)]);
-          return { scores: fetchedScores };
-        },
-        { defaultMessage: 'Erro ao carregar dados' }
-      );
-
-      if (result && !result.handled) {
-        if (result.success) {
-          setScores(result.scores?.scores || []);
-        } else {
-          setScores([]);
-        }
-      }
-
+  const fetchScoresAndPlayers = useCallback(async () => {
+    if (!currentTournament?.id || currentTournament.id === 'undefined') {
+      setScores([]);
       setLoading(false);
-    },
-    [currentTournament?.id, withErrorHandling]
-  );
+      return;
+    }
+
+    setLoading(true);
+
+    const result = await withErrorHandling(
+      async () => {
+        const [fetchedScores] = await Promise.all([getScores(currentTournament.id)]);
+        return { scores: fetchedScores };
+      },
+      { defaultMessage: 'Erro ao carregar dados' }
+    );
+
+    if (result && !result.handled) {
+      // result é { scores: <resposta da API> }; a lista vem em resposta.scores.
+      setScores(result.scores?.scores || []);
+    }
+
+    setLoading(false);
+  }, [currentTournament?.id, withErrorHandling]);
 
   useEffect(() => {
     fetchScoresAndPlayers();
   }, [fetchScoresAndPlayers]);
-
 
   const currentScores = scores;
 

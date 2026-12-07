@@ -23,7 +23,15 @@ dist/
 # SQLite e bancos de dados
 *.sqlite
 *.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.restore.tmp
+*.original.bak
 data/
+
+# Dados gerados em execução (uploads temporários, trilha de auditoria)
+uploads/
+backend/lib/audit/
 
 # Logs e auditoria
 *.log
